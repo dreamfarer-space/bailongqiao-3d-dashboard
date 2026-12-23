@@ -259,8 +259,7 @@ function bootstrap(): void {
       }
       const h = HOUSEHOLD_BY_ID.get(id);
       if (h) {
-        const title = h.isTeaHouse ? `${h.id} 号 · 白龙桥社区老茶馆` : `${h.id} 号`;
-        ui.showToast(`已定位：${title}`);
+        ui.showToast(`已定位：${h.id} 号`);
       }
     }
   }

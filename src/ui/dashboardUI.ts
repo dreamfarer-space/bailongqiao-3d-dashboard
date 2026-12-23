@@ -742,8 +742,8 @@ export class DashboardUI {
           <span class="walk-badge">实景街巷漫游</span>
           <div class="walk-spot-group">
             <button type="button" class="walk-spot-btn" data-walk-spot="station">北门服务站</button>
+            <button type="button" class="walk-spot-btn" data-walk-spot="north">北门主入口</button>
             <button type="button" class="walk-spot-btn" data-walk-spot="yangzhong">扬中路中轴</button>
-            <button type="button" class="walk-spot-btn" data-walk-spot="teahouse">421 老茶馆</button>
           </div>
           <span class="walk-hint">
             <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · 拖拽环顾 · <kbd>Esc</kbd> 退出
@@ -1224,7 +1224,7 @@ export class DashboardUI {
     const tabs: Array<{ key: FocusTabKey; label: string; count: number }> = [
       { key: 'children', label: '困境儿童', count: analytics.childrenHouseholds.length },
       { key: 'workshops', label: '家庭作坊', count: analytics.workshops.length },
-      { key: 'landmarks', label: '社区要地', count: 3 },
+      { key: 'landmarks', label: '社区要地', count: 2 },
     ];
 
     this.focusTabsEl.innerHTML = tabs
@@ -1323,7 +1323,6 @@ export class DashboardUI {
         })
         .join('');
     } else {
-      const teahouseSelected = state.selectedHouseId === 421;
       this.focusListEl.innerHTML = `
         <button
           type="button"
@@ -1338,21 +1337,6 @@ export class DashboardUI {
             </span>
           </span>
           <span class="focus-row-tag is-center">飞镜定位</span>
-        </button>
-
-        <button
-          type="button"
-          class="focus-row ${teahouseSelected ? 'is-selected' : ''}"
-          data-focus-house="421"
-        >
-          <span class="focus-row-left">
-            <span class="door-pill is-gold">421号</span>
-            <span class="focus-row-info">
-              <span class="focus-row-title">白龙桥社区老茶馆</span>
-              <span class="focus-row-sub">西片 · 第 10 排 · 邻里茶叙与便民活动点</span>
-            </span>
-          </span>
-          <span class="focus-row-tag is-workshop">一户一档</span>
         </button>
 
         <button
@@ -1660,9 +1644,7 @@ export class DashboardUI {
       stats: '社区人居与原村统计',
       grids: '海棠先锋 7 大包干网格',
       focus: '重点关爱与群体筛查',
-      detail: selected
-        ? `${selected.id} 号 · ${selected.isTeaHouse ? '社区老茶馆' : '一户一档'}`
-        : '规划总览缩略图与社区档案',
+      detail: selected ? `${selected.id} 号 · 一户一档` : '规划总览缩略图与社区档案',
     };
     this.mobileSheetTitleEl.textContent = titleMap[this.mobileTab];
     this.mobileSheetExpandBtnEl.textContent = this.mobileSheet === 'full' ? '半屏' : '展开';
@@ -1713,10 +1695,10 @@ export class DashboardUI {
             data-search-idx="${idx}"
           >
             <span class="search-item-main">
-              <span class="search-item-id ${h.isTeaHouse ? 'is-center' : ''}">${h.id}号</span>
+              <span class="search-item-id">${h.id}号</span>
               <span class="search-item-info">
                 <span class="search-item-name">
-                  ${escapeHtml(h.isTeaHouse ? `白龙桥社区老茶馆（${names || '421号'}）` : names || `${h.id} 号`)}
+                  ${escapeHtml(names || `${h.id} 号`)}
                 </span>
                 <span class="search-item-meta">
                   <span>${escapeHtml(h.zoneName)}·${h.row}排</span>

@@ -636,7 +636,7 @@ function createGroundTextures(anisotropy: number): {
     const bw = b.alleyWidth + 0.8;
     const x0 = b.adjustedX - bw / 2;
     const z0 = b.z - 9.2;
-    ctx.fillStyle = b.isTeaHouse ? '#e3dccd' : '#e0ddd4';
+    ctx.fillStyle = '#e0ddd4';
     ctx.fillRect(sx(x0), sz(z0), sx(bw), sz(24.0));
     ctx.strokeStyle = 'rgba(155, 150, 140, 0.34)';
     ctx.lineWidth = 1.2;

@@ -1207,7 +1207,6 @@ export class BuildingsSystem {
     }
 
     if (state.theme === 'safety') {
-      if (h.isTeaHouse) return new THREE.Color('#8C5A34');
       if (h.workshop) return new THREE.Color('#D07830');
       if (VERIFIED_STREET_SHOPS[h.id]) return new THREE.Color('#4A8996');
       return new THREE.Color('#C86D5C');
@@ -1382,7 +1381,6 @@ export class BuildingsSystem {
         .filter((item) => item.meta.spatial.id !== state.selectedHouseId)
         .sort((a, b) => {
           const score = (h: HouseholdRecord) =>
-            (h.isTeaHouse ? 6 : 0) +
             (h.workshop ? 5 : 0) +
             (h.tags.includes('pioneer') ? 4 : 0) +
             (h.tags.includes('child') ? 4 : 0) +

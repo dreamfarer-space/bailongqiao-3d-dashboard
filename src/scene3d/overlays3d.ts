@@ -320,7 +320,6 @@ export class Overlays3D {
     container.appendChild(this.root);
 
     // 1. Persistent Bird's-Eye Landmark Plaques
-    const th421 = SPATIAL_BY_ID.get(421);
     this.landmarks = [
       {
         key: 'service-station',
@@ -329,14 +328,6 @@ export class Overlays3D {
         worldPos: new THREE.Vector3(COMMUNITY_SERVICE_STATION.x, 12.5, COMMUNITY_SERVICE_STATION.z),
         flyTarget: { x: COMMUNITY_SERVICE_STATION.x, z: COMMUNITY_SERVICE_STATION.z, distance: 135 },
         isServiceStation: true,
-      },
-      {
-        key: 'teahouse-421',
-        label: '421号 · 社区老茶馆',
-        variant: 'teahouse',
-        worldPos: new THREE.Vector3(th421?.adjustedX ?? 142.5, 25.5, (th421?.z ?? 155.5) - 1),
-        flyTarget: { x: th421?.adjustedX ?? 142.5, z: th421?.z ?? 155.5, distance: 190 },
-        selectHouseId: 421,
       },
       {
         key: 'south-gate',
@@ -491,13 +482,9 @@ export class Overlays3D {
     // Update Selected House Hero Card content immediately
     const sel = state.selectedHouseId !== null ? this.householdById.get(state.selectedHouseId) : undefined;
     if (sel) {
-      const isSpecial = sel.isTeaHouse;
-      this.selectedCard.className = isSpecial
-        ? 'blq-plaque blq-plaque--selected-civic'
-        : 'blq-plaque blq-plaque--selected';
-      const nameStr = sel.isTeaHouse
-        ? '白龙桥社区老茶馆'
-        : sel.names.length > 0
+      this.selectedCard.className = 'blq-plaque blq-plaque--selected';
+      const nameStr =
+        sel.names.length > 0
           ? formatPersonName(sel.names[0], state.privacyMasked)
           : `${sel.zoneName}`;
       const extraTag = sel.workshop
@@ -516,9 +503,8 @@ export class Overlays3D {
         ? this.householdById.get(state.hoveredHouseId)
         : undefined;
     if (hov) {
-      const nameStr = hov.isTeaHouse
-        ? '社区老茶馆'
-        : hov.names.length > 0
+      const nameStr =
+        hov.names.length > 0
           ? formatPersonName(hov.names[0], state.privacyMasked)
           : hov.zoneName;
       this.hoverCard.textContent = `${hov.id}号 · ${nameStr}`;
@@ -543,13 +529,7 @@ export class Overlays3D {
         let priority = 1;
 
         if (state.theme === 'safety' || state.onlyWorkshops) {
-          if (h.isTeaHouse) {
-            symbol = '🍵';
-            bgColor = '#7A4E2D';
-            borderColor = '#f5e6c8';
-            textColor = '#fcfbf7';
-            priority = 10;
-          } else if (h.workshop) {
+          if (h.workshop) {
             symbol = '⚙';
             bgColor = '#d07830';
             borderColor = '#fff3e2';

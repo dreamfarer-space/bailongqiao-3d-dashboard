@@ -57,14 +57,9 @@ export function renderHouseholdCard(
     `
     : '';
 
-  const teahousePill = household.isTeaHouse
-    ? `<span class="hc-tag-pill" style="background:#F7EFE4;color:#7A4E2D;border-color:#7A4E2D44;">🍵 白龙桥社区老茶馆 · 邻里活动点</span>`
-    : '';
-
   const tagsHtml =
-    household.tags.length > 0 || teahousePill
-      ? teahousePill +
-        household.tags
+    household.tags.length > 0
+      ? household.tags
           .map((tagKey) => {
             const meta = SPECIAL_TAGS[tagKey];
             return `
@@ -138,7 +133,6 @@ export function renderHouseholdCard(
         <div class="hc-head-left">
           <div class="hc-door-row">
             <span class="hc-door-num">${household.id} 号</span>
-            ${household.isTeaHouse ? '<span class="hc-center-seal">社区老茶馆</span>' : ''}
             ${!household.occupied ? '<span class="hc-vacant-pill">空置地块</span>' : ''}
             ${villageBadgeHtml}
           </div>
