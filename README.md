@@ -23,6 +23,7 @@
 
 - **前端框架**：TypeScript + Vite + Three.js（`InstancedMesh`、`GLTFLoader`、`KTX2Loader`、`MeshoptDecoder`）+ 原生 SVG 数据图表与 2D 矢量平面图。
 - **写实 3D 车辆模型**：采用 [tevy.dev](https://tevy.dev/) 发布的 **CC0 1.0 Public Domain** 开源低多边形写实汽车资产（`family-sedan`、`suv`、`hatchback`、`family-minivan`）。
+- **写实 3D 树木与绿植**：基于 [dgreenheck/ez-tree](https://github.com/dgreenheck/ez-tree)（**MIT License**）与 [Poly Haven](https://polyhaven.com/a/bark_brown_02)（**CC0 1.0**）树皮/叶片纹理烘焙 5 款写实乔木与灌木资产（分叉树干、实拍透明叶片、树冠法线柔化、镂空树叶投影与微风拂叶着色器）。
 
 ## 本地开发与构建
 

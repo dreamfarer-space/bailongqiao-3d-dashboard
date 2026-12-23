@@ -1,38 +1,14 @@
 import * as THREE from 'three';
 import {
   COMMUNITY_SERVICE_STATION,
-  GREEN_ZONES,
   NORTH_GATE,
   WORLD_DEPTH,
   WORLD_WIDTH,
 } from '../data/spatialLayout';
 import type { LightingMode } from '../data/types';
 import { CarFleetSystem } from './carFleet';
-import { createRng, type TextureBundle } from './textures';
-
-/**
- * Generates an organic multi-lobed foliage sphere cluster (80+ smooth triangles,
- * never a raw chunky polyhedron) for realistic Jiangnan tree crowns.
- */
-function createOrganicCanopyGeometry(): THREE.BufferGeometry {
-  const geom = new THREE.IcosahedronGeometry(1.0, 2);
-  const pos = geom.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const wave =
-      1.0 +
-      0.11 * Math.sin(x * 3.1 + y * 2.4) +
-      0.09 * Math.cos(z * 3.5 - x * 2.1) +
-      0.06 * Math.sin(y * 4.2 + z * 2.7);
-    // Slightly flatten bottom & widen mid-canopy like camphor/plane trees
-    const yScale = y < 0 ? 0.78 : 0.94;
-    pos.setXYZ(i, x * wave * 1.06, y * wave * yScale, z * wave * 1.06);
-  }
-  geom.computeVertexNormals();
-  return geom;
-}
+import { FoliageFleetSystem } from './foliageFleet';
+import type { TextureBundle } from './textures';
 
 const DAY_FOG_COLOR = new THREE.Color('#e6eee8');
 const DUSK_FOG_COLOR = new THREE.Color('#c28f78');
@@ -70,8 +46,9 @@ export class EnvironmentSystem {
   private readonly lampPoolMeshes: THREE.Mesh[] = [];
   private stationFlagMesh: THREE.Mesh | null = null;
 
-  // Realistic GLB parked & cruising car fleet
+  // Realistic GLB parked & cruising car fleet + botanical foliage fleet
   private readonly carFleet: CarFleetSystem;
+  private readonly foliageFleet: FoliageFleetSystem;
 
   // Smooth lighting state (0 = day, 1 = dusk)
   private targetDusk = 0;
@@ -181,8 +158,10 @@ export class EnvironmentSystem {
     this.buildCommunityGates(textures);
     this.buildAerialStreetFurnishings(textures);
 
-    // 8. Lush Multi-Cluster Botanical Trees & Ornamental Shrubs
-    this.buildFoliage();
+    // 8. Realistic Botanical Trees & Ornamental Shrubs (5 pre-baked GLBs with bark + alpha leaf cards)
+    const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 4;
+    this.foliageFleet = new FoliageFleetSystem(maxAniso);
+    this.group.add(this.foliageFleet.group);
 
     // 9. Streetlamps & Dusk Warm Halo Sprites / Ground Light Pools
     this.lampBulbMat = new THREE.MeshStandardMaterial({
@@ -1063,221 +1042,6 @@ export class EnvironmentSystem {
   }
 
   /**
-   * Populates realistic multi-cluster botanical trees (trunk + 3-4 varied organic foliage lobes)
-   * and ornamental hedges across all 25 green zones, roadsides, and riverside embankments.
-   */
-  private buildFoliage(): void {
-    const rng = createRng(9090);
-
-    interface TreeSpec {
-      x: number;
-      z: number;
-      scale: number;
-      tall: boolean;
-    }
-    const trees: TreeSpec[] = [];
-    const shrubs: Array<{ x: number; z: number; rx: number; ry: number; rz: number }> = [];
-
-    // Helper: scatter trees inside a rectangular green zone with natural organic spacing
-    const fillZone = (
-      x: number,
-      z: number,
-      w: number,
-      d: number,
-      spacing: number,
-      scaleMin: number,
-      scaleMax: number,
-      density = 0.88,
-    ) => {
-      const cols = Math.max(1, Math.floor(w / spacing));
-      const rows = Math.max(1, Math.floor(d / spacing));
-      const stepX = w / cols;
-      const stepZ = d / rows;
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          if (rng() > density) continue;
-          const tx = x + (c + 0.25 + rng() * 0.5) * stepX;
-          const tz = z + (r + 0.25 + rng() * 0.5) * stepZ;
-          trees.push({
-            x: tx,
-            z: tz,
-            scale: scaleMin + rng() * (scaleMax - scaleMin),
-            tall: rng() > 0.35,
-          });
-        }
-      }
-    };
-
-    // Vegetable plot indices in GREEN_ZONES (keep open for green crop furrows, add only low perimeter bushes)
-    const veggieIndices = new Set([13, 14, 15]);
-
-    GREEN_ZONES.forEach(([gx, gz, gw, gd], idx) => {
-      if (veggieIndices.has(idx)) {
-        // Neat low crop/hedgerow shrubs along west & east edges of vegetable gardens
-        for (let sx = gx + 4; sx < gx + gw - 3; sx += 11) {
-          shrubs.push({
-            x: sx + (rng() - 0.5) * 2.5,
-            z: gz + 2.2,
-            rx: 1.8 + rng() * 0.8,
-            ry: 0.9 + rng() * 0.45,
-            rz: 1.5 + rng() * 0.6,
-          });
-        }
-        // 1-2 occasional small fruit/mulberry trees at corner of vegetable garden
-        trees.push({ x: gx + 3.5, z: gz + gd - 4, scale: 0.72 + rng() * 0.25, tall: false });
-        return;
-      }
-
-      if (idx === 12) {
-        // [986, 323, 77, 37] Dense mature community grove seen prominently in aerial photo!
-        fillZone(gx + 3, gz + 3, gw - 6, gd - 6, 13.5, 1.05, 1.48, 0.95);
-        return;
-      }
-
-      if (idx <= 7) {
-        // Major perimeter green belts (North, West, East riverside, South inner & outer)
-        fillZone(gx + 2, gz + 2, gw - 4, gd - 4, 16.5, 0.92, 1.38, 0.9);
-      } else {
-        // Internal pocket green belts & vacant courtyard gardens
-        fillZone(gx + 2.5, gz + 2.5, Math.max(4, gw - 5), Math.max(4, gd - 5), 16.5, 0.78, 1.18, 0.82);
-        // Add soft ornamental shrubs along pocket garden borders
-        const shrubCount = Math.min(12, Math.max(2, Math.floor((gw + gd) / 22)));
-        for (let s = 0; s < shrubCount; s++) {
-          shrubs.push({
-            x: gx + 2 + rng() * Math.max(1, gw - 4),
-            z: gz + 2 + rng() * Math.max(1, gd - 4),
-            rx: 2.0 + rng() * 1.4,
-            ry: 1.15 + rng() * 0.65,
-            rz: 1.8 + rng() * 1.2,
-          });
-        }
-      }
-    });
-
-    // Far-west avenue tree belt (west of West Road x: 3..13)
-    fillZone(3, 76, 10, 535, 18, 0.95, 1.42, 0.92);
-    // East bank riverside willow/camphor strip (east of canal x: 1267..1278)
-    fillZone(1267, 74, 11, 540, 21, 0.92, 1.32, 0.85);
-    // North Arterial Road median & north sidewalk street trees
-    for (let x = 85; x < 1190; x += 38) {
-      if (x > 685 && x < 755) continue; // Keep Yangzhong intersection clear
-      trees.push({ x: x + (rng() - 0.5) * 4, z: 6.2, scale: 0.8 + rng() * 0.28, tall: true });
-    }
-    // Ornamental hedges flanking North Gate feature wall & guardhouse
-    for (const [hx, hz, rw] of [
-      [682, 76.5, 5.2],
-      [750, 78.5, 4.5],
-    ]) {
-      shrubs.push({ x: hx, z: hz, rx: rw, ry: 1.35, rz: 1.6 });
-    }
-
-    // Build InstancedMeshes: Trunks + Multi-Cluster Canopies + Shrubs
-    const trunkGeom = new THREE.CylinderGeometry(0.32, 0.58, 1.0, 7);
-    const canopyGeom = createOrganicCanopyGeometry();
-    const trunkMat = new THREE.MeshStandardMaterial({
-      color: '#6b5848',
-      roughness: 0.94,
-      metalness: 0.0,
-    });
-    const canopyMat = new THREE.MeshStandardMaterial({
-      roughness: 0.86,
-      metalness: 0.01,
-    });
-    this.disposables.push(trunkGeom, canopyGeom, trunkMat, canopyMat);
-
-    // Rich Jiangnan botanical palette (camphor, willow, osmanthus, cypress, sunlit leaf tips)
-    const canopyPalette = [
-      new THREE.Color('#4a7245'),
-      new THREE.Color('#5a834c'),
-      new THREE.Color('#699055'),
-      new THREE.Color('#416643'),
-      new THREE.Color('#77995d'),
-      new THREE.Color('#527a4d'),
-      new THREE.Color('#889a56'), // occasional sunlit warm olive/osmanthus
-    ];
-
-    const trunkMatrices: THREE.Matrix4[] = [];
-    const canopyMatrices: THREE.Matrix4[] = [];
-    const canopyColors: THREE.Color[] = [];
-    const dummy = new THREE.Object3D();
-
-    for (const t of trees) {
-      const trunkH = (t.tall ? 5.6 : 4.2) * t.scale;
-      const tiltX = (rng() - 0.5) * 0.09;
-      const tiltZ = (rng() - 0.5) * 0.09;
-
-      dummy.position.set(t.x, trunkH * 0.5, t.z);
-      dummy.rotation.set(tiltX, rng() * Math.PI * 2, tiltZ);
-      dummy.scale.set(t.scale * 1.15, trunkH, t.scale * 1.15);
-      dummy.updateMatrix();
-      trunkMatrices.push(dummy.matrix.clone());
-
-      // 3 to 4 overlapping organic crown clusters per tree (zero single-blob trees!)
-      const baseColor = canopyPalette[Math.floor(rng() * canopyPalette.length)];
-      const clusterCount = 3 + (rng() > 0.45 ? 1 : 0);
-      const baseCrownR = (3.4 + rng() * 1.35) * t.scale;
-      const crownBaseY = trunkH + baseCrownR * 0.58;
-
-      // Main upper crown
-      dummy.position.set(t.x, crownBaseY + baseCrownR * 0.25, t.z);
-      dummy.rotation.set(rng() * 0.5, rng() * Math.PI * 2, rng() * 0.5);
-      dummy.scale.set(baseCrownR * 1.05, baseCrownR * 0.88, baseCrownR * 1.02);
-      dummy.updateMatrix();
-      canopyMatrices.push(dummy.matrix.clone());
-      // Top cluster catches slightly warmer sunlight
-      canopyColors.push(baseColor.clone().offsetHSL(0.01, 0.02, 0.035));
-
-      // Surrounding secondary organic lobes
-      for (let c = 1; c < clusterCount; c++) {
-        const angle = ((c - 1) / (clusterCount - 1)) * Math.PI * 2 + rng() * 0.85;
-        const offsetDist = baseCrownR * (0.48 + rng() * 0.24);
-        const lobeR = baseCrownR * (0.64 + rng() * 0.24);
-        dummy.position.set(
-          t.x + Math.cos(angle) * offsetDist,
-          crownBaseY - baseCrownR * (0.1 + rng() * 0.26),
-          t.z + Math.sin(angle) * offsetDist,
-        );
-        dummy.rotation.set(rng() * 0.8, rng() * Math.PI * 2, rng() * 0.8);
-        dummy.scale.set(lobeR * 1.08, lobeR * 0.82, lobeR * 1.04);
-        dummy.updateMatrix();
-        canopyMatrices.push(dummy.matrix.clone());
-        canopyColors.push(
-          baseColor.clone().offsetHSL((rng() - 0.5) * 0.025, (rng() - 0.5) * 0.05, -0.025 + rng() * 0.045),
-        );
-      }
-    }
-
-    // Add ornamental shrubs into the same canopy InstancedMesh for optimal draw-call batching
-    for (const s of shrubs) {
-      dummy.position.set(s.x, s.ry * 0.65, s.z);
-      dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-      dummy.scale.set(s.rx, s.ry, s.rz);
-      dummy.updateMatrix();
-      canopyMatrices.push(dummy.matrix.clone());
-      canopyColors.push(canopyPalette[Math.floor(rng() * 5)].clone().offsetHSL(0, 0.03, -0.02));
-    }
-
-    const trunkMesh = new THREE.InstancedMesh(trunkGeom, trunkMat, trunkMatrices.length);
-    trunkMesh.castShadow = true;
-    trunkMesh.receiveShadow = true;
-    trunkMatrices.forEach((m, i) => trunkMesh.setMatrixAt(i, m));
-    trunkMesh.instanceMatrix.needsUpdate = true;
-
-    const canopyMesh = new THREE.InstancedMesh(canopyGeom, canopyMat, canopyMatrices.length);
-    canopyMesh.castShadow = true;
-    canopyMesh.receiveShadow = true;
-    canopyMatrices.forEach((m, i) => {
-      canopyMesh.setMatrixAt(i, m);
-      canopyMesh.setColorAt(i, canopyColors[i]);
-    });
-    canopyMesh.instanceMatrix.needsUpdate = true;
-    if (canopyMesh.instanceColor) canopyMesh.instanceColor.needsUpdate = true;
-
-    this.group.add(trunkMesh, canopyMesh);
-    this.disposables.push(trunkMesh, canopyMesh);
-  }
-
-  /**
    * Builds refined dark-slate streetlamps along Yangzhong Road and perimeter arterial roads,
    * paired with soft warm glow sprites & gentle ground light pools for dusk mode.
    */
@@ -1466,7 +1230,8 @@ export class EnvironmentSystem {
       pos.needsUpdate = true;
     }
 
-    // Calm outer-road vehicles (realistic 3D GLB fleet)
+    // Gentle breeze sway on realistic botanical trees & shrubs + calm outer-road vehicles
+    this.foliageFleet.update(elapsed);
     this.carFleet.update(dt);
 
     return this.currentDusk;
@@ -1477,6 +1242,7 @@ export class EnvironmentSystem {
   }
 
   public dispose(): void {
+    this.foliageFleet.dispose();
     this.carFleet.dispose();
     for (const d of this.disposables) {
       d.dispose();
