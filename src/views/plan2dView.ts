@@ -1934,7 +1934,7 @@ export class Plan2DView {
     const btnNorthUp = document.createElement('button');
     btnNorthUp.type = 'button';
     btnNorthUp.className = 'blq-plan2d-orient-btn is-active';
-    btnNorthUp.textContent = '北上航拍 (图1)';
+    btnNorthUp.textContent = '标准北上视角';
     btnNorthUp.addEventListener('click', (e) => {
       e.stopPropagation();
       this.setOrientationInternal('north-up', true);

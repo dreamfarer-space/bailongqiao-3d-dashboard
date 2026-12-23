@@ -594,7 +594,7 @@ export class DashboardUI {
                 <div class="facts-geo-line" data-el="facts-geo"></div>
                 <p class="facts-summary" data-el="facts-summary"></p>
                 <div class="facts-provenance">
-                  <span class="facts-provenance-label">底图依据：城南花苑南区实景航拍与社区网格实录图</span>
+                  <span class="facts-provenance-label">社区概况与公开政务参考</span>
                   <div class="facts-sources" data-el="facts-sources"></div>
                 </div>
               </div>

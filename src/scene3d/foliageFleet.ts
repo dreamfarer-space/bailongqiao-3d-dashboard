@@ -10,7 +10,7 @@ type FoliageArchetypeId =
   | 'courtyard-tree'
   | 'bush-lush';
 
-type LeafTexKey = 'oak' | 'ash' | 'aspen';
+type LeafTexKey = 'oak' | 'ash';
 
 interface FoliageArchetypeConfig {
   id: FoliageArchetypeId;
@@ -23,7 +23,7 @@ const ARCHETYPES: readonly FoliageArchetypeConfig[] = [
   { id: 'camphor-broad', file: 'models/trees/camphor-broad.glb', leafTex: 'oak', castLeafShadow: true },
   { id: 'camphor-tall', file: 'models/trees/camphor-tall.glb', leafTex: 'oak', castLeafShadow: true },
   { id: 'willow-ash', file: 'models/trees/willow-ash.glb', leafTex: 'ash', castLeafShadow: true },
-  { id: 'courtyard-tree', file: 'models/trees/courtyard-tree.glb', leafTex: 'aspen', castLeafShadow: true },
+  { id: 'courtyard-tree', file: 'models/trees/courtyard-tree.glb', leafTex: 'oak', castLeafShadow: true },
   { id: 'bush-lush', file: 'models/trees/bush-lush.glb', leafTex: 'oak', castLeafShadow: false },
 ] as const;
 
@@ -39,21 +39,22 @@ interface FoliageInstanceSpec {
   leafTint: THREE.Color;
 }
 
-/** Subtle sunlit tint multipliers applied over real photographed green leaf textures */
-const GREEN_LEAF_TINTS = [
-  '#f2f7ec', // fresh sunlit camphor
-  '#e3eed8', // vibrant summer green
-  '#d3e4c9', // lush deep jade green
-  '#ebf2dc', // warm olive-green highlight
-  '#c8ddc0', // shaded mature green
-  '#dcead1', // natural Jiangnan foliage
+/** Authentic year-round Suzhou evergreen camphor, osmanthus & willow foliage tints */
+const EVERGREEN_LEAF_TINTS = [
+  '#edf5e6', // fresh sunlit camphor
+  '#dfebd4', // vibrant Jiangnan green
+  '#cedfc2', // lush deep evergreen
+  '#e6efda', // subtle warm olive-green highlight
+  '#c4d9ba', // shaded mature camphor
+  '#d7e6cb', // natural park green
 ] as const;
 
-/** Warm golden-olive tints for occasional osmanthus/ginkgo courtyard accents */
-const ACCENT_LEAF_TINTS = [
-  '#d8e5a6', // sunlit olive-gold
-  '#e8dfa6', // soft warm golden osmanthus
-  '#cbe09e', // fresh spring-olive
+/** Slightly brighter tender-green tints for low shrubs & vegetable border hedgerows */
+const SHRUB_LEAF_TINTS = [
+  '#e8f3dc',
+  '#dcedcf',
+  '#cfe3c4',
+  '#eef5df',
 ] as const;
 
 interface WindUniformRef {
@@ -63,7 +64,7 @@ interface WindUniformRef {
 /**
  * Loads 5 lightweight pre-baked botanical tree & bush GLBs (multi-level gnarled branching trunks
  * + real photographed alpha-cutout leaf cards with spherical normal shading, dappled leafy
- * shadow maps, and subtle GPU wind sway) and renders all neighborhood greenery via InstancedMesh.
+ * shadow maps, and subtle GPU wind sway) calibrated zone-by-zone to the community's actual layout.
  */
 export class FoliageFleetSystem {
   public readonly group = new THREE.Group();
@@ -94,22 +95,27 @@ export class FoliageFleetSystem {
   private generateBotanicalLayout(): void {
     const rng = createRng(9090);
 
-    const pickGreenTint = () =>
-      new THREE.Color(GREEN_LEAF_TINTS[Math.floor(rng() * GREEN_LEAF_TINTS.length)]);
-    const pickAccentTint = () =>
-      new THREE.Color(ACCENT_LEAF_TINTS[Math.floor(rng() * ACCENT_LEAF_TINTS.length)]);
+    const pickTreeTint = () =>
+      new THREE.Color(EVERGREEN_LEAF_TINTS[Math.floor(rng() * EVERGREEN_LEAF_TINTS.length)]);
+    const pickShrubTint = () =>
+      new THREE.Color(SHRUB_LEAF_TINTS[Math.floor(rng() * SHRUB_LEAF_TINTS.length)]);
 
-    const pickTreeArchetype = (preferWillow: boolean, allowAccent: boolean): FoliageArchetypeId => {
+    const pickTreeArchetype = (preferWillow: boolean, compact = false): FoliageArchetypeId => {
       const r = rng();
-      if (preferWillow) {
-        if (r < 0.52) return 'willow-ash';
-        if (r < 0.8) return 'camphor-tall';
+      if (compact) {
+        if (r < 0.55) return 'courtyard-tree';
+        if (r < 0.8) return 'willow-ash';
         return 'camphor-broad';
       }
-      if (allowAccent && r > 0.86) return 'courtyard-tree';
-      if (r < 0.44) return 'camphor-broad';
-      if (r < 0.74) return 'camphor-tall';
-      return 'willow-ash';
+      if (preferWillow) {
+        if (r < 0.55) return 'willow-ash';
+        if (r < 0.82) return 'camphor-tall';
+        return 'camphor-broad';
+      }
+      if (r < 0.48) return 'camphor-broad';
+      if (r < 0.78) return 'camphor-tall';
+      if (r < 0.92) return 'willow-ash';
+      return 'courtyard-tree';
     };
 
     const addTree = (
@@ -117,37 +123,39 @@ export class FoliageFleetSystem {
       z: number,
       hMin: number,
       hMax: number,
+      widthMin = 0.98,
+      widthMax = 1.2,
       preferWillow = false,
-      allowAccent = true,
+      compact = false,
     ) => {
       if (this.isNearObstacle(x, z)) return;
-      const arch = pickTreeArchetype(preferWillow, allowAccent);
+      const arch = pickTreeArchetype(preferWillow, compact);
       const height = hMin + rng() * (hMax - hMin);
       this.instances.push({
         archetype: arch,
         x,
         z,
         height,
-        widthMult: 0.9 + rng() * 0.24,
+        widthMult: widthMin + rng() * (widthMax - widthMin),
         yaw: rng() * Math.PI * 2,
-        tiltX: (rng() - 0.5) * 0.06,
-        tiltZ: (rng() - 0.5) * 0.06,
-        leafTint: arch === 'courtyard-tree' ? pickAccentTint() : pickGreenTint(),
+        tiltX: (rng() - 0.5) * 0.05,
+        tiltZ: (rng() - 0.5) * 0.05,
+        leafTint: pickTreeTint(),
       });
     };
 
-    const addBush = (x: number, z: number, hMin = 2.6, hMax = 4.4, widthMult = 1.25) => {
+    const addBush = (x: number, z: number, hMin = 2.4, hMax = 4.0, widthMult = 1.3) => {
       if (this.isNearObstacle(x, z)) return;
       this.instances.push({
         archetype: 'bush-lush',
         x,
         z,
         height: hMin + rng() * (hMax - hMin),
-        widthMult: widthMult * (0.88 + rng() * 0.28),
+        widthMult: widthMult * (0.9 + rng() * 0.25),
         yaw: rng() * Math.PI * 2,
-        tiltX: (rng() - 0.5) * 0.05,
-        tiltZ: (rng() - 0.5) * 0.05,
-        leafTint: pickGreenTint(),
+        tiltX: (rng() - 0.5) * 0.04,
+        tiltZ: (rng() - 0.5) * 0.04,
+        leafTint: pickShrubTint(),
       });
     };
 
@@ -160,8 +168,10 @@ export class FoliageFleetSystem {
       hMin: number,
       hMax: number,
       density: number,
+      widthMin = 1.0,
+      widthMax = 1.22,
       preferWillow = false,
-      allowAccent = true,
+      compact = false,
     ) => {
       const cols = Math.max(1, Math.floor(w / spacing));
       const rows = Math.max(1, Math.floor(d / spacing));
@@ -170,65 +180,186 @@ export class FoliageFleetSystem {
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           if (rng() > density) continue;
-          const tx = x + (c + 0.22 + rng() * 0.56) * stepX;
-          const tz = z + (r + 0.22 + rng() * 0.56) * stepZ;
-          addTree(tx, tz, hMin, hMax, preferWillow, allowAccent);
+          const tx = x + (c + 0.2 + rng() * 0.6) * stepX;
+          const tz = z + (r + 0.2 + rng() * 0.6) * stepZ;
+          addTree(tx, tz, hMin, hMax, widthMin, widthMax, preferWillow, compact);
         }
       }
     };
 
-    // Vegetable plot indices in GREEN_ZONES (keep open for green crop furrows, add low bushes + corner fruit tree)
-    const veggieIndices = new Set([13, 14, 15]);
-
     GREEN_ZONES.forEach(([gx, gz, gw, gd], idx) => {
-      if (veggieIndices.has(idx)) {
-        for (let sx = gx + 4.5; sx < gx + gw - 3.5; sx += 11) {
-          addBush(sx + (rng() - 0.5) * 2.2, gz + 2.4, 2.2, 3.4, 1.35);
+      // 1. North Perimeter Green Belts (idx 0, 1): dense continuous evergreen camphor wall
+      if (idx === 0 || idx === 1) {
+        fillTreeZone(gx + 2, gz + 2, gw - 4, gd - 4, 12.2, 14.5, 18.5, 0.98, 1.08, 1.26, false, false);
+        for (let sx = gx + 8; sx < gx + gw - 8; sx += 24) {
+          addBush(sx + (rng() - 0.5) * 6, gz + 4 + rng() * (gd - 8), 2.5, 3.9, 1.35);
         }
-        addTree(gx + 4.0, gz + gd - 4.5, 9.5, 11.8, false, true);
         return;
       }
 
+      // 2. West Perimeter Green Belt along 花园路 (idx 2): thick double-staggered mature evergreen belt
+      if (idx === 2) {
+        fillTreeZone(gx + 2, gz + 2, gw - 4, gd - 4, 13.0, 15.0, 19.5, 0.98, 1.08, 1.28, false, false);
+        for (let sz = gz + 10; sz < gz + gd - 10; sz += 26) {
+          addBush(gx + 5 + rng() * (gw - 10), sz + (rng() - 0.5) * 6, 2.6, 4.1, 1.35);
+        }
+        return;
+      }
+
+      // 3. East Canal West Bank along 牌楼港 (idx 3): dense NE & SE ends, open sparse middle embankment!
+      if (idx === 3) {
+        // NE dense grove (z = 76..182)
+        fillTreeZone(gx + 2, 78, gw - 4, 102, 13.5, 13.5, 17.8, 0.94, 1.04, 1.22, true, false);
+        // Middle open riverside embankment (z = 185..432): sparse small trees + low bank shrubs so canal reads openly
+        fillTreeZone(gx + 3, 190, gw - 6, 238, 36.0, 8.5, 12.2, 0.72, 0.95, 1.12, true, true);
+        for (let sz = 188; sz <= 430; sz += 22) {
+          if (rng() < 0.75) {
+            addBush(gx + 4 + rng() * (gw - 8), sz + (rng() - 0.5) * 5, 2.0, 3.4, 1.3);
+          }
+        }
+        // SE dense riverside tree belt returning thickly (z = 436..614)
+        fillTreeZone(gx + 2, 438, gw - 4, 174, 13.5, 13.5, 18.0, 0.95, 1.04, 1.24, true, false);
+        return;
+      }
+
+      // 4. South Perimeter Green Belts north of 益和路 (idx 4, 5): continuous full-canopy tree row
+      if (idx === 4 || idx === 5) {
+        fillTreeZone(gx + 2, gz + 2, gw - 4, gd - 4, 13.0, 13.8, 17.8, 0.98, 1.06, 1.24, false, false);
+        for (let sx = gx + 10; sx < gx + gw - 10; sx += 28) {
+          addBush(sx + (rng() - 0.5) * 6, gz + 3 + rng() * (gd - 6), 2.4, 3.8, 1.35);
+        }
+        return;
+      }
+
+      // 5. South-of-益和路 Street Tree Belt (idx 6, 7)
+      if (idx === 6 || idx === 7) {
+        fillTreeZone(gx + 3, gz + 2, gw - 6, gd - 4, 16.5, 11.5, 15.2, 0.92, 1.02, 1.2, false, false);
+        for (let sx = gx + 12; sx < gx + gw - 12; sx += 30) {
+          addBush(sx + (rng() - 0.5) * 6, gz + gd * 0.5, 2.2, 3.5, 1.3);
+        }
+        return;
+      }
+
+      // 6. East Zone Vacant Vertical Column Rows 11-8 (idx 8, 9, 10, 11): lush low-medium shrubbery & garden beds
+      if (idx >= 8 && idx <= 11) {
+        const bCols = Math.max(2, Math.floor(gw / 9.5));
+        const bRows = Math.max(3, Math.floor(gd / 9.5));
+        for (let r = 0; r < bRows; r++) {
+          for (let c = 0; c < bCols; c++) {
+            addBush(
+              gx + (c + 0.25 + rng() * 0.5) * (gw / bCols),
+              gz + (r + 0.25 + rng() * 0.5) * (gd / bRows),
+              2.6,
+              4.3,
+              1.4,
+            );
+          }
+        }
+        // Widest top plot (idx 8) has 2 compact courtyard trees
+        if (idx === 8) {
+          addTree(gx + gw * 0.35, gz + gd * 0.4, 8.2, 10.2, 0.95, 1.1, false, true);
+          addTree(gx + gw * 0.72, gz + gd * 0.65, 7.8, 9.6, 0.95, 1.1, false, true);
+        }
+        return;
+      }
+
+      // 7. East Zone Row 6 Signature Dense Mature Community Grove (idx 12: [986, 323, 77, 37])
       if (idx === 12) {
-        // [986, 323, 77, 37] Dense mature community camphor grove
-        fillTreeZone(gx + 3, gz + 3, gw - 6, gd - 6, 15.0, 14.5, 18.5, 0.94, false, true);
-        for (let s = 0; s < 8; s++) {
-          addBush(gx + 4 + rng() * (gw - 8), gz + 4 + rng() * (gd - 8), 3.0, 4.5, 1.3);
+        fillTreeZone(gx + 3, gz + 3, gw - 6, gd - 6, 11.5, 15.0, 18.5, 0.98, 1.12, 1.28, false, false);
+        for (let s = 0; s < 10; s++) {
+          addBush(gx + 4 + rng() * (gw - 8), gz + 4 + rng() * (gd - 8), 2.8, 4.4, 1.35);
         }
         return;
       }
 
-      if (idx <= 7) {
-        // Major perimeter green belts (North, West, East riverside, South inner & outer)
-        const isRiverside = idx === 3;
-        fillTreeZone(gx + 2, gz + 2, gw - 4, gd - 4, 18.0, 12.8, 17.5, 0.9, isRiverside, idx !== 3);
-        // Understory ornamental shrubs for lush layered roadside landscaping
-        const bushCount = Math.min(18, Math.max(4, Math.floor(Math.max(gw, gd) / 34)));
-        for (let s = 0; s < bushCount; s++) {
-          addBush(gx + 3 + rng() * Math.max(2, gw - 6), gz + 3 + rng() * Math.max(2, gd - 6), 2.5, 4.2, 1.3);
+      // 8. East Zone Rows 4, 3, 2 Open Flat Vegetable Gardens (idx 13, 14, 15): low crop hedges only, ZERO tall trees!
+      if (idx === 13 || idx === 14 || idx === 15) {
+        for (let rz = gz + 5; rz < gz + gd - 3; rz += 9.5) {
+          for (let rx = gx + 5; rx < gx + gw - 4; rx += 10.5) {
+            if (rng() < 0.82) {
+              addBush(rx + (rng() - 0.5) * 2.4, rz + (rng() - 0.5) * 1.4, 1.4, 2.2, 1.45);
+            }
+          }
         }
-      } else {
-        // Internal pocket green belts & vacant courtyard gardens
-        fillTreeZone(gx + 2.5, gz + 2.5, Math.max(4, gw - 5), Math.max(4, gd - 5), 17.5, 10.5, 14.8, 0.84, false, true);
-        const shrubCount = Math.min(10, Math.max(2, Math.floor((gw + gd) / 24)));
-        for (let s = 0; s < shrubCount; s++) {
-          addBush(gx + 2 + rng() * Math.max(1, gw - 4), gz + 2 + rng() * Math.max(1, gd - 4), 2.4, 3.9, 1.25);
+        return;
+      }
+
+      // 9. West Zone Long Green Belt Between Parking Lots (idx 16: [133, 424, 275, 20]): dense continuous lush hedge & trees
+      if (idx === 16) {
+        fillTreeZone(gx + 3, gz + 2, gw - 6, gd - 4, 12.2, 10.5, 14.0, 0.98, 1.06, 1.24, false, false);
+        for (let sx = gx + 6; sx < gx + gw - 6; sx += 14) {
+          addBush(sx + (rng() - 0.5) * 3, gz + 4 + rng() * (gd - 8), 2.5, 3.9, 1.4);
         }
+        return;
+      }
+
+      // 10. Middle Zone Pocket Beside Parking Lot (idx 17: [491, 411, 40, 33]): compact 3-tree lush evergreen cluster
+      if (idx === 17) {
+        addTree(gx + 14, gz + 15, 11.8, 14.2, 1.05, 1.22, false, false);
+        addTree(gx + 28, gz + 13, 12.2, 14.8, 1.05, 1.22, false, false);
+        addTree(gx + 22, gz + 25, 10.5, 13.0, 1.0, 1.18, false, false);
+        for (let s = 0; s < 4; s++) {
+          addBush(gx + 6 + rng() * (gw - 12), gz + 6 + rng() * (gd - 12), 2.4, 3.7, 1.3);
+        }
+        return;
+      }
+
+      // 11. West Zone Row 3 Open Unpaved Strip South of Belt (idx 18, 19): scattered low scrub bushes only, ZERO tall trees
+      if (idx === 18 || idx === 19) {
+        for (let sx = gx + 6; sx < gx + gw - 5; sx += 16) {
+          if (rng() < 0.62) {
+            addBush(sx + (rng() - 0.5) * 5, gz + 3 + rng() * (gd - 6), 1.7, 3.0, 1.25);
+          }
+        }
+        return;
+      }
+
+      // 12. East Zone Row 7/6 Patchy Strip North of Parking Lot (idx 20: [916, 281, 170, 15]): sparse small trees + bushes
+      if (idx === 20) {
+        fillTreeZone(gx + 8, gz + 2, gw - 16, gd - 4, 36.0, 6.8, 9.2, 0.78, 0.95, 1.1, false, true);
+        for (let sx = gx + 6; sx < gx + gw - 6; sx += 13) {
+          if (rng() < 0.72) {
+            addBush(sx + (rng() - 0.5) * 4, gz + 3 + rng() * (gd - 6), 2.0, 3.5, 1.3);
+          }
+        }
+        return;
+      }
+
+      // 13. Small Single-Lot Courtyard Pockets (idx 21, 22, 23, 24)
+      addTree(gx + gw * 0.5, gz + gd * 0.48, 9.5, 12.5, 0.98, 1.16, false, true);
+      if (gw > 22 || gd > 28) {
+        addTree(gx + gw * 0.32, gz + gd * 0.68, 8.2, 10.6, 0.95, 1.12, false, true);
+      }
+      for (let s = 0; s < 3; s++) {
+        addBush(gx + 3 + rng() * Math.max(2, gw - 6), gz + 3 + rng() * Math.max(2, gd - 6), 2.2, 3.4, 1.25);
       }
     });
 
-    // Far-west avenue tree belt (west of 花园路 x: 3..13)
-    fillTreeZone(3, 76, 10, 535, 19.5, 13.0, 17.8, 0.9, true, false);
-    // East bank riverside willow/camphor strip (east of 牌楼港 x: 1267..1278)
-    fillTreeZone(1267, 74, 11, 540, 22.0, 12.8, 17.2, 0.86, true, false);
-    // North Arterial Road (芦荡路) north sidewalk avenue trees
-    for (let x = 85; x < 1190; x += 40) {
-      if (x > 685 && x < 758) continue;
-      addTree(x + (rng() - 0.5) * 4, 6.2, 11.5, 14.8, false, false);
+    // Far-west avenue tree belt (west of 花园路 x: 3..14)
+    fillTreeZone(3, 76, 11, 535, 14.5, 14.5, 18.5, 0.96, 1.06, 1.24, true, false);
+    // East bank riverside brush & sparse trees (east of 牌楼港 x: 1266..1278)
+    fillTreeZone(1266, 74, 11, 540, 38.0, 8.5, 13.0, 0.72, 0.95, 1.12, true, true);
+    for (let sz = 86; sz <= 605; sz += 28) {
+      if (rng() < 0.7) {
+        addBush(1268 + rng() * 7, sz + (rng() - 0.5) * 6, 2.0, 3.4, 1.3);
+      }
     }
+
+    // 芦荡路 North Sidewalk Avenue Trees (z = 5.5) & South Carriageway-to-Bikelane Median Trees (z = 59.5)
+    for (let x = 95; x <= 1185; x += 24) {
+      if (x > 672 && x < 766) continue; // Keep North Gate intersection clear
+      addTree(x + (rng() - 0.5) * 2.5, 5.5, 8.5, 11.2, 0.9, 1.08, false, true);
+      if (Math.abs(x - 642) >= 14) {
+        addTree(x + (rng() - 0.5) * 2.2, 59.5, 6.5, 8.6, 0.88, 1.04, false, true);
+        if (rng() < 0.7) {
+          addBush(x + 12, 59.5, 1.6, 2.4, 1.25);
+        }
+      }
+    }
+
     // Ornamental bushes flanking North Gate feature wall
-    addBush(681, 76.5, 2.8, 3.6, 1.45);
-    addBush(676, 76.5, 2.5, 3.3, 1.35);
+    addBush(681, 76.5, 2.6, 3.5, 1.45);
+    addBush(676, 76.5, 2.4, 3.2, 1.35);
   }
 
   private applyWindSwayShader(mat: THREE.MeshStandardMaterial): void {
@@ -281,12 +412,11 @@ export class FoliageFleetSystem {
     };
 
     try {
-      const [barkColor, barkNormal, leafOak, leafAsh, leafAspen, loadedGlbs] = await Promise.all([
+      const [barkColor, barkNormal, leafOak, leafAsh, loadedGlbs] = await Promise.all([
         loadTex('textures/foliage/bark_color.jpg', true, true),
         loadTex('textures/foliage/bark_normal.jpg', false, true),
         loadTex('textures/foliage/leaf_oak.webp', true, false),
         loadTex('textures/foliage/leaf_ash.webp', true, false),
-        loadTex('textures/foliage/leaf_aspen.webp', true, false),
         Promise.all(
           ARCHETYPES.map(async (cfg) => {
             const url = new URL(cfg.file, baseUri).href;
@@ -301,11 +431,10 @@ export class FoliageFleetSystem {
         barkNormal.dispose();
         leafOak.dispose();
         leafAsh.dispose();
-        leafAspen.dispose();
         return;
       }
 
-      this.disposables.push(barkColor, barkNormal, leafOak, leafAsh, leafAspen);
+      this.disposables.push(barkColor, barkNormal, leafOak, leafAsh);
 
       const barkMat = new THREE.MeshStandardMaterial({
         map: barkColor,
@@ -320,7 +449,6 @@ export class FoliageFleetSystem {
       const leafTextures: Record<LeafTexKey, THREE.Texture> = {
         oak: leafOak,
         ash: leafAsh,
-        aspen: leafAspen,
       };
       const leafMats: Record<LeafTexKey, THREE.MeshStandardMaterial> = {} as Record<
         LeafTexKey,
@@ -331,7 +459,7 @@ export class FoliageFleetSystem {
         THREE.MeshDepthMaterial
       >;
 
-      (['oak', 'ash', 'aspen'] as LeafTexKey[]).forEach((k) => {
+      (['oak', 'ash'] as LeafTexKey[]).forEach((k) => {
         const lm = new THREE.MeshStandardMaterial({
           map: leafTextures[k],
           color: '#ffffff',
@@ -351,7 +479,6 @@ export class FoliageFleetSystem {
         this.disposables.push(lm, dm);
       });
 
-      // Group instances by archetype
       const byArch = new Map<FoliageArchetypeId, FoliageInstanceSpec[]>();
       for (const inst of this.instances) {
         const list = byArch.get(inst.archetype) ?? [];

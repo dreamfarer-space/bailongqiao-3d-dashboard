@@ -1682,7 +1682,7 @@ body,
   border: 1px solid var(--divider);
 }
 
-/* 公开核验真实沿街商铺信息块 */
+/* 临街底商信息块 */
 .hc-shop-box {
   display: flex;
   flex-direction: column;

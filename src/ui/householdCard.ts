@@ -97,8 +97,13 @@ export function renderHouseholdCard(
     ? `
       <div class="hc-shop-box">
         <div class="hc-shop-head">
-          <span>${verifiedShop.units.length > 1 ? `同栋合铺（${verifiedShop.units.length} 处核验底商）` : '多地图实景核验底商'}</span>
-          <span>2026 实时在营</span>
+          <span>${
+            verifiedShop.units.length > 1
+              ? `同栋底商（${verifiedShop.units.length} 处）`
+              : household.isTeaHouse
+                ? '社区活动点'
+                : '临街底商'
+          }</span>
         </div>
         <div class="hc-shop-list">
           ${verifiedShop.units
@@ -111,7 +116,6 @@ export function renderHouseholdCard(
                   </div>
                   <div class="hc-shop-meta">
                     <span>${escapeHtml(u.category)}</span>
-                    <span>${escapeHtml(u.source)}</span>
                   </div>
                 </div>
               `,

@@ -383,11 +383,11 @@ export class EnvironmentSystem {
     addStrip(440, 170, 980, -370, parkGreenMat, -1.35);
     // East across 牌楼港 (工业与服务配套地块)
     addStrip(310, 560, WORLD_WIDTH + 195, 340, fieldPlotMat, -1.35);
-    // West across 花园路 & 行船路河 (西南农田与生态苗圃, 匹配 Google 地图卫星图)
+    // West across 花园路 & 行船路河 (西南生态绿地与农田)
     addStrip(320, 500, -275, 355, fieldPlotMat, -1.35);
     addStrip(290, 210, -275, -145, parkGreenMat, -1.35);
 
-    // Subtle low-contrast architectural context silhouettes across all 4 Google Maps borders (planning maquette style)
+    // Subtle low-contrast architectural context silhouettes across all 4 perimeter borders (planning maquette style)
     const contextWallMat = new THREE.MeshStandardMaterial({
       color: '#e8e5dc',
       roughness: 0.92,
@@ -441,7 +441,7 @@ export class EnvironmentSystem {
       });
     });
 
-    // 2. East across 牌楼港: 招商雍雅苑（百度/腾讯2026核验现代住宅楼群 1–11幢，暖米白雅致轮廓）
+    // 2. East across 牌楼港: 招商雍雅苑（东侧住宅楼群轮廓）
     const eastYongyaBlocks: Array<[number, number, number, number, number]> = [
       [1395, 118, 92, 24, 22],
       [1395, 210, 92, 24, 22],
@@ -460,7 +460,7 @@ export class EnvironmentSystem {
       this.disposables.push(bg, rg);
     }
 
-    // 2b. South across 益和路: 正荣荣熙华庭（百度2026核验南侧现代住宅楼群）
+    // 2b. South across 益和路: 正荣荣熙华庭（南侧住宅楼群轮廓）
     const southRongxiBlocks: Array<[number, number, number, number, number]> = [
       [885, 765, 78, 22, 22],
       [1015, 765, 78, 22, 22],
@@ -477,7 +477,7 @@ export class EnvironmentSystem {
       this.disposables.push(bg, rg);
     }
 
-    // 2c. West across 花园路 & 行船路河: 华润尚林华庭住宅楼群（百度/腾讯2026核验）
+    // 2c. West across 花园路 & 行船路河: 华润尚林华庭住宅楼群（西侧住宅楼群轮廓）
     const westShanglinBlocks: Array<[number, number, number, number, number]> = [
       [-195, 185, 76, 22, 20],
       [-195, 295, 76, 22, 20],
@@ -495,7 +495,7 @@ export class EnvironmentSystem {
       this.disposables.push(bg, rg);
     }
 
-    // 3. NW across 花园路 & 芦荡路: 吴江区笠泽实验初级中学南门校园教学楼 + 操场轮廓 (Google Maps verified!)
+    // 3. NW across 花园路 & 芦荡路: 吴江区笠泽实验初级中学南门校园教学楼 + 操场轮廓 (NW school campus context)
     const schoolWings: Array<[number, number, number, number, number]> = [
       [-185, -108, 86, 17, 18],
       [-236, -152, 18, 17, 74],
@@ -604,7 +604,7 @@ export class EnvironmentSystem {
     buildBridge(36.5, 58); // North Road (芦荡路) Canal Bridge
     buildBridge(631.0, 34); // South Road (益和路) Canal Bridge
 
-    // Western Canal (行船路河, Google Maps verified canal parallel to 花园路 on the West!)
+    // Western Canal (行船路河，西侧南北向河道)
     const westWaterGeom = new THREE.PlaneGeometry(42, 1500, 1, 1);
     westWaterGeom.rotateX(-Math.PI / 2);
     const westWaterMesh = new THREE.Mesh(westWaterGeom, this.waterMat);
@@ -896,7 +896,7 @@ export class EnvironmentSystem {
     buildBoom(707.3, 1, 0);
     buildBoom(732.7, -1, -0.38);
 
-    // 4. South Gate Entrance Stone Piers (南门入口立柱) & SE Red Guard Kiosk (航拍实景南门门岗亭) at z = 609
+    // 4. South Gate Entrance Stone Piers (南门入口立柱) & SE Red Guard Kiosk (南门门岗亭) at z = 609
     for (const sx of [701.5, 738.5]) {
       addMesh(new THREE.BoxGeometry(2.2, 0.65, 2.2), stoneMat, sx, 0.325, 609);
       addMesh(new THREE.BoxGeometry(1.65, 4.4, 1.65), plasterMat, sx, 0.65 + 2.2, 609);
@@ -915,7 +915,7 @@ export class EnvironmentSystem {
   }
 
   /**
-   * Builds Google Maps & aerial-photo verified streetscape landmarks:
+   * Builds neighborhood streetscape landmarks:
    * - Ludang Road Bus Stop Shelter (城南花苑南区公交站)
    * - Yangzhong x Yihe SE Public Bike Rental Station (扬中路益和路自行车租赁点)
    * - Yangzhong Road West-Side Blue-Grey Corrugated E-Bike/Carport Sheds (exact match to aerial photo!)
@@ -977,7 +977,7 @@ export class EnvironmentSystem {
       return m;
     };
 
-    // 1. 芦荡路 · 城南花苑南区公交站台 (Google Maps bus stop just west of Yangzhong Rd on south edge of 芦荡路)
+    // 1. 芦荡路 · 城南花苑南区公交站台 (芦荡路南侧公交站台)
     const bsx = 642;
     const bsz = 64.2;
     addPart(new THREE.BoxGeometry(14.5, 0.32, 3.6), steelMat, bsx, 4.9, bsz, 0.06, 0, 0);
@@ -991,7 +991,7 @@ export class EnvironmentSystem {
     // Waiting bench
     addPart(new THREE.BoxGeometry(6.2, 0.22, 0.9), steelMat, bsx, 0.95, bsz + 0.55, 0, 0, 0, false);
 
-    // 2. 扬中路益和路 · 吴江公共自行车租赁点 (Google Maps verified POI on SE corner south of 益和路!)
+    // 2. 扬中路益和路 · 吴江公共自行车租赁点 (益和路南侧公共自行车租赁点)
     const bkx = 762;
     const bkz = 656;
     addPart(new THREE.BoxGeometry(20.0, 0.35, 5.2), bikeCanopyMat, bkx, 4.3, bkz, -0.08, 0, 0);
@@ -1005,7 +1005,7 @@ export class EnvironmentSystem {
       addPart(new THREE.BoxGeometry(0.32, 1.35, 2.2), bikeCanopyMat, bx, 0.8, bkz, 0, 0, 0, false);
     }
 
-    // 3. 杨中路西侧浅蓝灰彩钢非机动车/停车棚（仅置放在纯民宅 423 号前空隙，绝不遮挡已核验商铺门面！）
+    // 3. 杨中路西侧浅蓝灰彩钢非机动车/停车棚（仅置放在纯民宅 423 号前空隙，避开临街商铺门面）
     const carportZs = [115];
     for (const cz of carportZs) {
       const cx = 702.0;

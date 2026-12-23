@@ -309,7 +309,7 @@ function bootstrap(): void {
         syncAll({ skipScene: true, skipCharts: true });
         ui.showToast(
           state.planOrientation === 'north-up'
-            ? '2D 视角：标准北上（对应航拍图）'
+            ? '2D 视角：标准北上'
             : '2D 视角：原共治图方向（上南下北、左东右西）',
         );
       },
