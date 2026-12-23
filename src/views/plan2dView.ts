@@ -22,7 +22,6 @@ import {
 import type {
   DashboardFilterState,
   HouseholdRecord,
-  PlanOrientation,
   SpecialTag,
   ZoneId,
 } from '../data/types';
@@ -45,7 +44,6 @@ const CARE_TAG_PRIORITY: SpecialTag[] = [
 export interface Plan2DCallbacks {
   onSelectHouse: (id: number | null) => void;
   onHoverHouse: (id: number | null) => void;
-  onToggleOrientation?: (o: PlanOrientation) => void;
 }
 
 interface HouseVisualStyle {
@@ -73,10 +71,6 @@ function createSvgEl<K extends keyof SVGElementTagNameMap>(
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
-}
-
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 function easeOutCubic(t: number): number {
@@ -320,66 +314,39 @@ function ensurePlan2DStyles(): void {
   transition: opacity 200ms ease;
 }
 
-/* 顶部指南针与视角翻转控制条 */
+/* 顶部指北标（固定北上视角） */
 .blq-plan2d-hud-top {
   position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 12px;
+  left: 14px;
   z-index: 6;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 10px 5px 7px;
+  gap: 7px;
+  padding: 4px 11px 4px 6px;
   border-radius: 999px;
   border: 1px solid rgba(206, 198, 182, 0.92);
   background: rgba(252, 251, 247, 0.92);
   backdrop-filter: blur(8px);
-  box-shadow: 0 4px 16px rgba(38, 59, 54, 0.1);
-  pointer-events: auto;
+  box-shadow: 0 3px 12px rgba(38, 59, 54, 0.08);
+  pointer-events: none;
 }
 
 .blq-plan2d-compass {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.blq-plan2d-orient-group {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: 999px;
-  background: #EFECE2;
-  border: 1px solid #DFD9C9;
-  gap: 2px;
-}
-
-.blq-plan2d-orient-btn {
-  border: none;
-  background: transparent;
-  color: #5D706B;
+.blq-plan2d-north-label {
   font-size: 11.5px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
-  font-family: inherit;
-}
-
-.blq-plan2d-orient-btn:hover {
+  font-weight: 700;
   color: #1F5E52;
-}
-
-.blq-plan2d-orient-btn.is-active {
-  background: #1F5E52;
-  color: #FCFBF7;
-  box-shadow: 0 1px 4px rgba(31, 94, 82, 0.28);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 /* 左下角比例尺与缩放微控 */
@@ -734,8 +701,7 @@ function createMapPillLabel(
 }
 
 /**
- * 全屏交互式 2D 城乡规划共治平面图组件
- * 支持「标准北上航拍（图1）」⇄「原共治图·上南下北（图2）」平滑 180° 翻转（文字始终正向可读）
+ * 全屏交互式 2D 城乡规划共治平面图组件（固定标准北上视角）
  */
 export class Plan2DView {
   private readonly container: HTMLElement;
@@ -750,9 +716,6 @@ export class Plan2DView {
   private readonly zoneHighlightLayer: SVGGElement;
   private readonly selectionOverlayGroup: SVGGElement;
   private readonly tooltipEl: HTMLDivElement;
-  private readonly compassNeedle: SVGGElement;
-  private readonly btnNorthUp: HTMLButtonElement;
-  private readonly btnSouthUp: HTMLButtonElement;
   private readonly scaleBarEl: HTMLDivElement;
   private readonly scaleTextEl: HTMLSpanElement;
   private readonly zoomTextEl: HTMLSpanElement;
@@ -767,10 +730,6 @@ export class Plan2DView {
   private lastFitScale = 1;
   private hasFittedOnce = false;
 
-  // 平滑翻转角度（0 = north-up, 180 = chart-south-up）
-  private currentRotDeg = 0;
-  private targetRotDeg = 0;
-  private rotAnimFrame: number | null = null;
   private viewAnimFrame: number | null = null;
 
   // 指针拖拽与双指捏合缩放状态
@@ -862,11 +821,8 @@ export class Plan2DView {
     this.viewportGroup.appendChild(centerShift);
     this.svgEl.appendChild(this.viewportGroup);
 
-    // 顶部指南针 + 视角切换胶囊
-    const { topHud, compassNeedle, btnNorthUp, btnSouthUp } = this.buildTopHud();
-    this.compassNeedle = compassNeedle;
-    this.btnNorthUp = btnNorthUp;
-    this.btnSouthUp = btnSouthUp;
+    // 顶部指北标（固定北上视角）
+    const topHud = this.buildTopHud();
 
     // 左下角动态比例尺 + 快捷缩放栏
     const { bottomHud, scaleBarEl, scaleTextEl, zoomTextEl } = this.buildBottomHud();
@@ -1451,14 +1407,11 @@ export class Plan2DView {
       }
     });
 
-    // 三片区方位水印标牌（置于南北绿带外侧空隙，正反视角均清晰）
+    // 三片区方位标牌（固定北上视角，置于北侧绿带）
     const zoneMarkers: Array<{ x: number; z: number; label: string }> = [
       { x: 960, z: 82, label: '东片区 · 140户' },
       { x: 580, z: 82, label: '中片区 · 95户' },
       { x: 274, z: 82, label: '西片区 · 121户' },
-      { x: 960, z: 604, label: '东片区' },
-      { x: 580, z: 604, label: '中片区' },
-      { x: 274, z: 604, label: '西片区' },
     ];
     for (const zm of zoneMarkers) {
       g.appendChild(
@@ -1793,23 +1746,17 @@ export class Plan2DView {
     return g;
   }
 
-  private buildTopHud(): {
-    topHud: HTMLDivElement;
-    compassNeedle: SVGGElement;
-    btnNorthUp: HTMLButtonElement;
-    btnSouthUp: HTMLButtonElement;
-  } {
+  private buildTopHud(): HTMLDivElement {
     const topHud = document.createElement('div');
     topHud.className = 'blq-plan2d-hud-top';
 
     const compassWrap = document.createElement('div');
     compassWrap.className = 'blq-plan2d-compass';
-    compassWrap.title = '指北针（随地图视角实时联动）';
 
     const cSvg = createSvgEl('svg', {
       viewBox: '0 0 32 32',
-      width: 28,
-      height: 28,
+      width: 24,
+      height: 24,
     });
     cSvg.appendChild(
       createSvgEl('circle', {
@@ -1822,17 +1769,13 @@ export class Plan2DView {
       }),
     );
 
-    const needle = createSvgEl('g', {
-      transform: 'rotate(0 16 16)',
-    });
-    // 北针（海棠朱红）
+    const needle = createSvgEl('g');
     needle.appendChild(
       createSvgEl('polygon', {
         points: '16,4.5 19,16 16,14 13,16',
         fill: '#C84B31',
       }),
     );
-    // 南针（石青灰）
     needle.appendChild(
       createSvgEl('polygon', {
         points: '16,27.5 19,16 16,18 13,16',
@@ -1852,31 +1795,12 @@ export class Plan2DView {
     cSvg.appendChild(needle);
     compassWrap.appendChild(cSvg);
 
-    const btnGroup = document.createElement('div');
-    btnGroup.className = 'blq-plan2d-orient-group';
+    const label = document.createElement('span');
+    label.className = 'blq-plan2d-north-label';
+    label.textContent = '北上规划视角';
 
-    const btnNorthUp = document.createElement('button');
-    btnNorthUp.type = 'button';
-    btnNorthUp.className = 'blq-plan2d-orient-btn is-active';
-    btnNorthUp.textContent = '标准北上视角';
-    btnNorthUp.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.setOrientationInternal('north-up', true);
-    });
-
-    const btnSouthUp = document.createElement('button');
-    btnSouthUp.type = 'button';
-    btnSouthUp.className = 'blq-plan2d-orient-btn';
-    btnSouthUp.textContent = '共治图 · 上南下北 (图2)';
-    btnSouthUp.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.setOrientationInternal('chart-south-up', true);
-    });
-
-    btnGroup.append(btnNorthUp, btnSouthUp);
-    topHud.append(compassWrap, btnGroup);
-
-    return { topHud, compassNeedle: needle, btnNorthUp, btnSouthUp };
+    topHud.append(compassWrap, label);
+    return topHud;
   }
 
   private buildBottomHud(): {
@@ -1957,9 +1881,9 @@ export class Plan2DView {
     if (width <= 10 || height <= 10) {
       return { tx: 0, ty: 0, scale: 1 };
     }
-    const padX = clamp(width * 0.04, 18, 48);
-    const padTop = 58;
-    const padBottom = 52;
+    const padX = clamp(width * 0.035, 16, 42);
+    const padTop = 36;
+    const padBottom = 46;
     const availW = Math.max(120, width - padX * 2);
     const availH = Math.max(100, height - padTop - padBottom);
     const scale = Math.min(availW / WORLD_WIDTH, availH / WORLD_DEPTH);
@@ -1968,16 +1892,8 @@ export class Plan2DView {
     return { tx, ty, scale };
   }
 
-  private worldToRotated(wx: number, wz: number, deg = this.targetRotDeg): { rx: number; rz: number } {
-    const rad = (deg * Math.PI) / 180;
-    const cos = Math.cos(rad);
-    const sin = Math.sin(rad);
-    const dx = wx - WORLD_CX;
-    const dz = wz - WORLD_CY;
-    return {
-      rx: WORLD_CX + dx * cos - dz * sin,
-      rz: WORLD_CY + dx * sin + dz * cos,
-    };
+  private worldToRotated(wx: number, wz: number): { rx: number; rz: number } {
+    return { rx: wx, rz: wz };
   }
 
   private applyTransformImmediate(next: { tx: number; ty: number; scale: number }): void {
@@ -2020,72 +1936,6 @@ export class Plan2DView {
       }
     };
     this.viewAnimFrame = requestAnimationFrame(step);
-  }
-
-  private setOrientationInternal(orientation: PlanOrientation, notify: boolean): void {
-    const nextTarget = orientation === 'chart-south-up' ? 180 : 0;
-    this.btnNorthUp.classList.toggle('is-active', orientation === 'north-up');
-    this.btnSouthUp.classList.toggle('is-active', orientation === 'chart-south-up');
-    this.state = { ...this.state, planOrientation: orientation };
-
-    if (notify) {
-      this.callbacks.onToggleOrientation?.(orientation);
-    }
-
-    if (Math.abs(this.targetRotDeg - nextTarget) < 0.01 && Math.abs(this.currentRotDeg - nextTarget) < 0.01) {
-      return;
-    }
-
-    this.targetRotDeg = nextTarget;
-    if (this.rotAnimFrame !== null) {
-      cancelAnimationFrame(this.rotAnimFrame);
-      this.rotAnimFrame = null;
-    }
-
-    const fromDeg = this.currentRotDeg;
-    const startTime = performance.now();
-    const durationMs = 520;
-
-    // 锁定当前屏幕中心对应的世界坐标点，在 180° 翻转期间围绕注视焦点平稳旋正
-    const { width, height } = this.getViewportSize();
-    const hasSize = width > 10 && height > 10;
-    let anchorWx = WORLD_CX;
-    let anchorWz = WORLD_CY;
-    if (hasSize && this.scale > 0.001) {
-      const rx0 = (width / 2 - this.tx) / this.scale;
-      const rz0 = (height / 2 - this.ty) / this.scale;
-      const inv = this.worldToRotated(rx0, rz0, -fromDeg);
-      anchorWx = inv.rx;
-      anchorWz = inv.rz;
-    }
-
-    const tick = (now: number): void => {
-      if (this.disposed) return;
-      const t = clamp((now - startTime) / durationMs, 0, 1);
-      const deg = fromDeg + (nextTarget - fromDeg) * easeInOutCubic(t);
-      this.currentRotDeg = deg;
-      this.svgEl.style.setProperty('--blq-rot', `${deg.toFixed(2)}deg`);
-      this.svgEl.style.setProperty('--blq-inv-rot', `${(-deg).toFixed(2)}deg`);
-      this.compassNeedle.setAttribute('transform', `rotate(${deg.toFixed(2)} 16 16)`);
-
-      if (hasSize && this.viewAnimFrame === null && !this.isDragging) {
-        const curSize = this.getViewportSize();
-        const { rx, rz } = this.worldToRotated(anchorWx, anchorWz, deg);
-        this.applyTransformImmediate({
-          tx: curSize.width / 2 - rx * this.scale,
-          ty: curSize.height / 2 - rz * this.scale,
-          scale: this.scale,
-        });
-      }
-
-      if (t < 1) {
-        this.rotAnimFrame = requestAnimationFrame(tick);
-      } else {
-        this.rotAnimFrame = null;
-      }
-    };
-
-    this.rotAnimFrame = requestAnimationFrame(tick);
   }
 
   private updateScaleBar(): void {
@@ -2447,11 +2297,7 @@ export class Plan2DView {
   }
 
   public update(state: DashboardFilterState): void {
-    const orientationChanged = state.planOrientation !== this.state.planOrientation;
-    this.state = { ...state };
-    if (orientationChanged) {
-      this.setOrientationInternal(state.planOrientation, false);
-    }
+    this.state = { ...state, planOrientation: 'north-up' };
     this.renderHouseStyles();
   }
 
@@ -2564,7 +2410,6 @@ export class Plan2DView {
 
   public dispose(): void {
     this.disposed = true;
-    if (this.rotAnimFrame !== null) cancelAnimationFrame(this.rotAnimFrame);
     if (this.viewAnimFrame !== null) cancelAnimationFrame(this.viewAnimFrame);
     this.resizeObserver?.disconnect();
     this.svgEl.removeEventListener('wheel', this.handleWheelBound);

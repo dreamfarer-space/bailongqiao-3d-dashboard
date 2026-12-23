@@ -302,16 +302,6 @@ function bootstrap(): void {
       onChangeTheme: handleChangeTheme,
       onChangeLighting: handleChangeLighting,
       onChangeViewMode: handleChangeViewMode,
-      onTogglePlanOrientation: () => {
-        state.planOrientation =
-          state.planOrientation === 'north-up' ? 'chart-south-up' : 'north-up';
-        syncAll({ skipScene: true, skipCharts: true });
-        ui.showToast(
-          state.planOrientation === 'north-up'
-            ? '2D 视角：标准北上'
-            : '2D 视角：原共治图方向（上南下北、左东右西）',
-        );
-      },
       onTogglePrivacyMask: () => {
         ui.showToast('为保护居民隐私，公开沙盘所有姓名与个人手机号已在数据源层永久脱敏');
       },
@@ -407,10 +397,6 @@ function bootstrap(): void {
       if (state.hoveredHouseId === id) return;
       state.hoveredHouseId = id;
       miniRadar.update(state);
-    },
-    onToggleOrientation: (o) => {
-      state.planOrientation = o;
-      syncAll({ skipScene: true, skipCharts: true });
     },
   });
   plan2d.setVisible(false);

@@ -1,5 +1,5 @@
 import { VILLAGES, VILLAGE_ORDER } from '../data/metadata';
-import type { GovernanceAnalytics, RowDensityPoint, ZoneSummary } from '../data/analytics';
+import type { GovernanceAnalytics, RowDensityPoint } from '../data/analytics';
 import type { VillageKey, ZoneId } from '../data/types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -36,9 +36,9 @@ function ensureChartStyles(): void {
   style.textContent = `
 .blq-vdonut-wrap {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 10px;
   font-family: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   color: #263B36;
   user-select: none;
@@ -46,10 +46,10 @@ function ensureChartStyles(): void {
 
 .blq-vdonut-svg-box {
   position: relative;
-  flex: 0 0 126px;
-  width: 126px;
-  height: 126px;
-  margin: 0 auto;
+  flex: 0 0 106px;
+  width: 106px;
+  height: 106px;
+  margin: 0;
 }
 
 .blq-vdonut-svg {
@@ -108,19 +108,19 @@ function ensureChartStyles(): void {
 }
 
 .blq-vdonut-legend {
-  flex: 1 1 124px;
-  min-width: 118px;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2.5px;
 }
 
 .blq-vdonut-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  padding: 3px 6px;
+  gap: 4px;
+  padding: 2.5px 6px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: rgba(248, 245, 238, 0.65);
@@ -189,27 +189,29 @@ function ensureChartStyles(): void {
 .blq-zrow-root {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
+  width: 100%;
   font-family: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   color: #263B36;
   user-select: none;
 }
 
 .blq-zrow-zones {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .blq-zrow-zone-card {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 4px 7px;
-  border-radius: 7px;
+  padding: 5px 6px;
+  border-radius: 8px;
   border: 1px solid #E5DFD2;
   background: #FCFBF7;
   cursor: pointer;
+  min-width: 0;
   transition: background-color 180ms ease, border-color 180ms ease, opacity 180ms ease, box-shadow 180ms ease;
 }
 
@@ -223,99 +225,103 @@ function ensureChartStyles(): void {
 }
 
 .blq-zrow-zone-card.is-active {
-  box-shadow: 0 2px 8px rgba(31, 94, 82, 0.1);
+  box-shadow: 0 2px 8px rgba(31, 94, 82, 0.12);
 }
 
 .blq-zrow-zone-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 3px;
 }
 
 .blq-zrow-zone-title {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
   color: #263B36;
+  white-space: nowrap;
 }
 
 .blq-zrow-zone-swatch {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 2px;
   flex: 0 0 auto;
-}
-
-.blq-zrow-zone-tag {
-  font-size: 9.5px;
-  padding: 0 5px;
-  border-radius: 99px;
-  font-weight: 600;
-  line-height: 15px;
 }
 
 .blq-zrow-zone-nums {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 3px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .blq-zrow-zone-occ {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #263B36;
+  line-height: 1.15;
+}
+
+.blq-zrow-zone-occ small {
+  font-size: 10px;
+  font-weight: 500;
+  color: #6B7E78;
+  margin-left: 1px;
 }
 
 .blq-zrow-zone-vac {
-  font-size: 10.5px;
+  font-size: 9.5px;
   color: #7D8D87;
 }
 
 .blq-zrow-zone-rate {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 4px;
   border-radius: 4px;
-  line-height: 16px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
 }
 
 .blq-zrow-bar-outer {
   position: relative;
-  height: 6px;
+  height: 5px;
   width: 100%;
   border-radius: 3px;
-  background: #F2EEE4;
+  background: #EFEBE1;
   overflow: hidden;
 }
 
 .blq-zrow-bar-total {
   position: relative;
   height: 100%;
-  border-radius: 4px;
+  width: 100%;
+  border-radius: 3px;
   background-image: repeating-linear-gradient(
     -45deg,
     #E4DEC9,
     #E4DEC9 2.5px,
     #F1EDE2 2.5px,
-    #F1EDE2 5.5px
+    #F1EDE2 5px
   );
   overflow: hidden;
-  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .blq-zrow-bar-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
   transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .blq-zrow-lower {
   position: relative;
-  padding: 7px 6px 4px;
+  padding: 6px 6px 3px;
   border-radius: 8px;
   border: 1px solid #E8E2D5;
   background: #FCFBF7;
@@ -325,33 +331,35 @@ function ensureChartStyles(): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 4px;
-  padding: 0 2px;
+  gap: 4px;
+  margin-bottom: 3px;
+  padding: 0 1px;
 }
 
 .blq-zrow-lower-title {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: #5D706B;
+  white-space: nowrap;
 }
 
 .blq-zrow-mini-legend {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
+  gap: 4px;
+  flex-wrap: nowrap;
 }
 
 .blq-zrow-mleg-item {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 10px;
+  gap: 2.5px;
+  font-size: 9.5px;
   color: #5D706B;
   cursor: pointer;
-  padding: 1px 3px;
+  padding: 1px 2px;
   border-radius: 4px;
+  white-space: nowrap;
   transition: background-color 150ms ease, opacity 150ms ease;
 }
 
@@ -861,14 +869,9 @@ export function renderZoneRowChart(
   const root = document.createElement('div');
   root.className = 'blq-zrow-root';
 
-  // === 上半区：东片 / 中片 / 西片 实住与空置对比条 ===
+  // === 上半区：东片 / 中片 / 西片 三列并排对比卡（一屏尽览无裁切） ===
   const zonesWrap = document.createElement('div');
   zonesWrap.className = 'blq-zrow-zones';
-
-  const maxZoneTotal = Math.max(
-    1,
-    ...analytics.zoneSummaries.map((z: ZoneSummary) => z.total),
-  );
 
   for (const summary of analytics.zoneSummaries) {
     const pal = ZONE_PALETTE[summary.zone];
@@ -879,6 +882,7 @@ export function renderZoneRowChart(
     card.className = `blq-zrow-zone-card${isActive ? ' is-active' : ''}${isDimmed ? ' is-dimmed' : ''}`;
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
+    card.title = `${summary.name}：实住 ${summary.occupied} 户，空置 ${summary.vacant} 处，入住率 ${formatPercent(summary.occupancyRate)}（点击聚焦）`;
     if (isActive) {
       card.style.backgroundColor = pal.soft;
       card.style.borderColor = pal.main;
@@ -898,42 +902,33 @@ export function renderZoneRowChart(
     label.textContent = summary.name;
     title.append(swatch, label);
 
-    if (isActive) {
-      const badge = document.createElement('span');
-      badge.className = 'blq-zrow-zone-tag';
-      badge.textContent = '已聚焦';
-      badge.style.backgroundColor = pal.main;
-      badge.style.color = '#FCFBF7';
-      title.appendChild(badge);
-    }
+    const rateEl = document.createElement('span');
+    rateEl.className = 'blq-zrow-zone-rate';
+    rateEl.textContent = formatPercent(summary.occupancyRate, 0);
+    rateEl.style.backgroundColor = isActive ? pal.main : pal.soft;
+    rateEl.style.color = isActive ? '#FCFBF7' : pal.text;
+
+    head.append(title, rateEl);
 
     const nums = document.createElement('div');
     nums.className = 'blq-zrow-zone-nums';
 
     const occEl = document.createElement('span');
     occEl.className = 'blq-zrow-zone-occ';
-    occEl.textContent = `${summary.occupied} 户`;
+    occEl.innerHTML = `${summary.occupied}<small>户</small>`;
 
     const vacEl = document.createElement('span');
     vacEl.className = 'blq-zrow-zone-vac';
-    vacEl.textContent = `空置 ${summary.vacant}`;
+    vacEl.textContent = `空${summary.vacant}`;
 
-    const rateEl = document.createElement('span');
-    rateEl.className = 'blq-zrow-zone-rate';
-    rateEl.textContent = formatPercent(summary.occupancyRate);
-    rateEl.style.backgroundColor = pal.soft;
-    rateEl.style.color = pal.text;
+    nums.append(occEl, vacEl);
 
-    nums.append(occEl, vacEl, rateEl);
-    head.append(title, nums);
-
-    // 比例条：外轨反映该片区总宅基地体量，实心段反映实住占比，斜纹段反映空置地块
+    // 比例条：斜纹底表示总宅基地，实心段表示入住占比
     const barOuter = document.createElement('div');
     barOuter.className = 'blq-zrow-bar-outer';
 
     const barTotal = document.createElement('div');
     barTotal.className = 'blq-zrow-bar-total';
-    barTotal.style.width = `${((summary.total / maxZoneTotal) * 100).toFixed(1)}%`;
 
     const barFill = document.createElement('div');
     barFill.className = 'blq-zrow-bar-fill';
@@ -943,7 +938,7 @@ export function renderZoneRowChart(
     barTotal.appendChild(barFill);
     barOuter.appendChild(barTotal);
 
-    card.append(head, barOuter);
+    card.append(head, nums, barOuter);
 
     const toggleZone = (): void => {
       onSelectZone(activeZone === summary.zone ? -1 : summary.zone);
@@ -971,20 +966,20 @@ export function renderZoneRowChart(
   lowerTitle.className = 'blq-zrow-lower-title';
   lowerTitle.textContent =
     activeZone === -1
-      ? '1–11 排实住密度分布（南 → 北）'
-      : `1–11 排 · ${analytics.zoneSummaries.find((z) => z.zone === activeZone)?.name ?? ''}分布`;
+      ? '1–11排实住分布（南→北）'
+      : `1–11排 · ${analytics.zoneSummaries.find((z) => z.zone === activeZone)?.name ?? ''}实住`;
 
   const miniLegend = document.createElement('div');
   miniLegend.className = 'blq-zrow-mini-legend';
+  const shortZoneNames: Record<ZoneId, string> = { 0: '东', 1: '中', 2: '西' };
   for (const z of [0, 1, 2] as ZoneId[]) {
-    const zSummary = analytics.zoneSummaries.find((s) => s.zone === z);
     const item = document.createElement('span');
     item.className = `blq-zrow-mleg-item${activeZone !== -1 && activeZone !== z ? ' is-dimmed' : ''}`;
     const box = document.createElement('span');
     box.className = 'blq-zrow-mleg-box';
     box.style.backgroundColor = ZONE_PALETTE[z].main;
     const txt = document.createElement('span');
-    txt.textContent = zSummary?.name ?? '';
+    txt.textContent = shortZoneNames[z];
     item.append(box, txt);
     item.addEventListener('click', () => onSelectZone(activeZone === z ? -1 : z));
     miniLegend.appendChild(item);
@@ -995,19 +990,19 @@ export function renderZoneRowChart(
   const lineSw = document.createElement('span');
   lineSw.className = 'blq-zrow-mleg-line';
   const lineTxt = document.createElement('span');
-  lineTxt.textContent = activeZone === -1 ? '总实住' : '片区线';
+  lineTxt.textContent = activeZone === -1 ? '总计' : '趋势';
   curveLegend.append(lineSw, lineTxt);
   miniLegend.appendChild(curveLegend);
 
   lowerHead.append(lowerTitle, miniLegend);
   lower.appendChild(lowerHead);
 
-  const svgW = 328;
-  const svgH = 112;
-  const padL = 22;
-  const padR = 8;
-  const padT = 10;
-  const padB = 19;
+  const svgW = 300;
+  const svgH = 98;
+  const padL = 20;
+  const padR = 6;
+  const padT = 8;
+  const padB = 18;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
 

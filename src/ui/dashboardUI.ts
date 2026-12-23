@@ -29,7 +29,6 @@ export interface DashboardUIActions {
   onChangeTheme: (theme: ThemeMode) => void;
   onChangeLighting: (lighting: LightingMode) => void;
   onChangeViewMode: (mode: ViewMode) => void;
-  onTogglePlanOrientation: () => void;
   onTogglePrivacyMask: () => void;
   onTogglePanels: () => void;
   onSelectZone: (zone: ZoneId | -1) => void;
@@ -102,8 +101,6 @@ export class DashboardUI {
   private readonly factsSourcesEl: HTMLElement;
   private readonly filterBarEl: HTMLElement;
   private readonly mobileFilterBarEl: HTMLElement;
-  private readonly orientBtnEl: HTMLButtonElement;
-  private readonly mobileOrientBtnEl: HTMLButtonElement;
   private readonly mobileLightingBtnEl: HTMLButtonElement;
   private readonly mobileSheetTitleEl: HTMLElement;
   private readonly mobileSheetExpandBtnEl: HTMLButtonElement;
@@ -192,8 +189,6 @@ export class DashboardUI {
     this.factsSourcesEl = q<HTMLElement>('[data-el="facts-sources"]');
     this.filterBarEl = q<HTMLElement>('[data-el="filter-bar"]');
     this.mobileFilterBarEl = q<HTMLElement>('[data-el="mobile-filter-bar"]');
-    this.orientBtnEl = q<HTMLButtonElement>('[data-action="toggle-orient"]');
-    this.mobileOrientBtnEl = q<HTMLButtonElement>('[data-action="mobile-toggle-orient"]');
     this.mobileLightingBtnEl = q<HTMLButtonElement>('[data-action="mobile-lighting-toggle"]');
     this.mobileSheetTitleEl = q<HTMLElement>('[data-el="mobile-sheet-title"]');
     this.mobileSheetExpandBtnEl = q<HTMLButtonElement>('[data-action="mobile-sheet-expand"]');
@@ -426,7 +421,7 @@ export class DashboardUI {
                   type="text"
                   class="search-input"
                   data-el="search-input"
-                  placeholder="搜门牌 / 姓氏 / 商铺 / 作坊..."
+                  placeholder="搜门牌 / 商铺 / 作坊"
                   autocomplete="off"
                   spellcheck="false"
                   aria-label="检索门牌、脱敏姓氏、临街商铺或家庭作坊"
@@ -621,12 +616,6 @@ export class DashboardUI {
               </svg>
               <span>2D 共治图</span>
             </button>
-            <button type="button" class="view-btn is-orient" data-action="toggle-orient" title="切换 2D 平面图朝向（北上实景 / 原表南上）">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/>
-              </svg>
-              <span data-el="orient-text">视角翻转：北上</span>
-            </button>
             <button type="button" class="view-btn" data-mode-btn="walk">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="13" cy="4.5" r="2"/>
@@ -655,12 +644,6 @@ export class DashboardUI {
               <path d="M3 9h18M9 21V9"/>
             </svg>
             <span data-el="mobile-2d-label">2D</span>
-          </button>
-          <button type="button" class="mtool-btn is-orient" data-action="mobile-toggle-orient" title="翻转 2D 朝向">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/>
-            </svg>
-            <span data-el="mobile-orient-text">北上</span>
           </button>
           <button type="button" class="mtool-btn" data-mode-btn="walk" title="进入街景漫游">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -899,10 +882,6 @@ export class DashboardUI {
       });
     });
 
-    // 2D 视角翻转
-    this.orientBtnEl.addEventListener('click', () => this.actions.onTogglePlanOrientation());
-    this.mobileOrientBtnEl.addEventListener('click', () => this.actions.onTogglePlanOrientation());
-
     // 移动端搜索展收
     this.wrapperEl
       .querySelector<HTMLButtonElement>('[data-action="mobile-search-open"]')
@@ -1116,7 +1095,7 @@ export class DashboardUI {
           <span class="kpi-value">${analytics.occupiedCount}</span>
           <span class="kpi-unit">户</span>
         </span>
-        <span class="kpi-sub">空置 ${analytics.vacantCount} 处 · 共 ${analytics.totalPlots} 宅基</span>
+        <span class="kpi-sub">空置 ${analytics.vacantCount} · 共 ${analytics.totalPlots} 宅基</span>
       </button>
 
       <button type="button" class="kpi-tile" data-kpi-theme="village" title="切换至原村归属专题">
@@ -1140,7 +1119,7 @@ export class DashboardUI {
           <span class="kpi-value">${partyTotal}</span>
           <span class="kpi-unit">党员 · ${pioneerTotal} 先锋</span>
         </span>
-        <span class="kpi-sub">7 大海棠先锋网格全覆盖</span>
+        <span class="kpi-sub">7 大海棠网格全覆盖</span>
       </button>
 
       <button type="button" class="kpi-tile tone-water" data-kpi-theme="care" title="切换至重点关爱专题">
@@ -1489,9 +1468,12 @@ export class DashboardUI {
       const houseCount = analytics.tagHouseCounts[tagKey] ?? 0;
       const active = state.selectedTags.includes(tagKey);
       const hasGap = houseCount !== legendTotal;
-      const tooltip = hasGap
-        ? `${meta.label}：图2社区统计共 ${legendTotal} 人，平面图标注定位 ${houseCount} 户`
-        : `${meta.label}：图2统计共 ${legendTotal} 户，全部定位至楼栋`;
+      const tooltip =
+        tagKey === 'party'
+          ? `党员：社区统计共 ${legendTotal} 人，落位标注 ${houseCount} 户（另有 7 位海棠先锋标为 ▲，部分同户多名党员）`
+          : hasGap
+            ? `${meta.label}：社区统计共 ${legendTotal} 人，落位标注 ${houseCount} 户（存在同户多人情形）`
+            : `${meta.label}：共 ${legendTotal} 人（${houseCount} 户），全部定位至楼栋`;
 
       return `
         <button
@@ -1503,8 +1485,7 @@ export class DashboardUI {
         >
           <span class="filter-chip-sym" style="${active ? '' : `color:${meta.color};`}">${meta.symbol}</span>
           <span>${escapeHtml(meta.label)}</span>
-          <span class="filter-chip-count">${legendTotal}${hasGap ? '人' : ''}</span>
-          ${hasGap ? `<span class="filter-chip-sub">图注${houseCount}户</span>` : ''}
+          <span class="filter-chip-count">${legendTotal}人${hasGap ? `<span class="filter-chip-paren">（${houseCount}户）</span>` : ''}</span>
         </button>
       `;
     }).join('');
@@ -1589,19 +1570,7 @@ export class DashboardUI {
       btn.classList.toggle('is-active', btn.dataset.modeBtn === state.viewMode);
     });
 
-    // 2D 模式下额外亮出 视角翻转：北上 / 原表
     const is2D = state.viewMode === '2d';
-    this.orientBtnEl.classList.toggle('is-visible', is2D);
-    this.mobileOrientBtnEl.classList.toggle('is-visible', is2D);
-    const orientText = this.orientBtnEl.querySelector<HTMLElement>('[data-el="orient-text"]');
-    if (orientText) {
-      orientText.textContent =
-        state.planOrientation === 'north-up' ? '视角翻转：北上' : '视角翻转：原表';
-    }
-    const mobileOrientText = this.mobileOrientBtnEl.querySelector<HTMLElement>('[data-el="mobile-orient-text"]');
-    if (mobileOrientText) {
-      mobileOrientText.textContent = state.planOrientation === 'north-up' ? '北上' : '原表';
-    }
     const mobile2dLabel = this.wrapperEl.querySelector<HTMLElement>('[data-el="mobile-2d-label"]');
     if (mobile2dLabel) {
       mobile2dLabel.textContent = is2D ? '3D' : '2D';
