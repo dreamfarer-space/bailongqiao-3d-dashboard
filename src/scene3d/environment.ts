@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  COMMUNITY_SERVICE_STATION,
   GREEN_ZONES,
   NORTH_GATE,
   WORLD_DEPTH,
@@ -63,10 +64,11 @@ export class EnvironmentSystem {
   private readonly backdropMat: THREE.MeshStandardMaterial;
   private readonly guardGlassMat: THREE.MeshStandardMaterial;
 
-  // Dusk streetlamp glow elements
+  // Dusk streetlamp glow elements & North Gate Community Service Station flag
   private readonly lampBulbMat: THREE.MeshStandardMaterial;
   private readonly lampSprites: THREE.Sprite[] = [];
   private readonly lampPoolMeshes: THREE.Mesh[] = [];
+  private stationFlagMesh: THREE.Mesh | null = null;
 
   // Realistic GLB parked & cruising car fleet
   private readonly carFleet: CarFleetSystem;
@@ -708,21 +710,170 @@ export class EnvironmentSystem {
       return m;
     };
 
-    // 1. East-side Su-Style Guardhouse (门卫室) at x = 740.5, z = 78.5
-    const gx = NORTH_GATE.east - 0.5;
-    const gz = NORTH_GATE.z + 2.5;
-    addMesh(new THREE.BoxGeometry(9.6, 0.75, 7.6), stoneMat, gx, 0.375, gz);
-    addMesh(new THREE.BoxGeometry(8.6, 5.2, 6.6), plasterMat, gx, 0.75 + 2.6, gz);
-    // Observation windows wrapping West, North, South faces
-    addMesh(new THREE.BoxGeometry(0.18, 2.5, 4.4), this.guardGlassMat, gx - 4.32, 3.6, gz, 0, false);
-    addMesh(new THREE.BoxGeometry(5.6, 2.5, 0.18), this.guardGlassMat, gx, 3.6, gz - 3.32, 0, false);
-    addMesh(new THREE.BoxGeometry(5.6, 2.5, 0.18), this.guardGlassMat, gx, 3.6, gz + 3.32, 0, false);
-    // Pitched hipped Su-style guardhouse roof (4-sided pyramid with overhanging eaves)
-    const guardRoof = new THREE.ConeGeometry(7.6, 2.7, 4);
-    guardRoof.rotateY(Math.PI / 4);
-    guardRoof.scale(1.12, 1.0, 0.92);
-    addMesh(guardRoof, roofTileMat, gx, 7.25, gz);
-    addMesh(new THREE.BoxGeometry(10.6, 0.32, 8.6), darkTrimMat, gx, 5.95, gz);
+    // 1. East-side Su-Style 「白龙桥社区服务站」 (North Gate Community Service Station at red-circled site)
+    const gx = COMMUNITY_SERVICE_STATION.x;
+    const gz = COMMUNITY_SERVICE_STATION.z;
+    const gw = COMMUNITY_SERVICE_STATION.width; // 12.2
+    const gd = COMMUNITY_SERVICE_STATION.depth; // 9.2
+    const wallH = 5.6;
+    const baseY = 0.78;
+    const ridgeRise = 3.1;
+
+    const hSignMat = new THREE.MeshStandardMaterial({
+      map: textures.serviceCenterHorizontalSign,
+      roughness: 0.44,
+      metalness: 0.08,
+    });
+    const vSignMat = new THREE.MeshStandardMaterial({
+      map: textures.serviceCenterVerticalSign,
+      roughness: 0.5,
+      metalness: 0.05,
+    });
+    const pSignMat = new THREE.MeshStandardMaterial({
+      map: textures.serviceCenterPracticeSign,
+      roughness: 0.5,
+      metalness: 0.05,
+    });
+    const bulletinMat = new THREE.MeshStandardMaterial({
+      map: textures.bulletinBoardTexture,
+      roughness: 0.45,
+      metalness: 0.08,
+    });
+    const planterGreenMat = new THREE.MeshStandardMaterial({
+      color: '#4e7948',
+      roughness: 0.88,
+      metalness: 0.02,
+    });
+    const poleMat = new THREE.MeshStandardMaterial({
+      color: '#cfd4d8',
+      roughness: 0.28,
+      metalness: 0.78,
+    });
+    const flagMat = new THREE.MeshStandardMaterial({
+      color: '#c93326',
+      roughness: 0.65,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(hSignMat, vSignMat, pSignMat, bulletinMat, planterGreenMat, poleMat, flagMat);
+
+    // Granite podium & North/West entrance steps
+    addMesh(new THREE.BoxGeometry(gw + 1.2, baseY, gd + 1.2), stoneMat, gx, baseY * 0.5, gz);
+    addMesh(new THREE.BoxGeometry(5.6, 0.4, 1.2), stoneMat, gx, 0.2, gz - gd * 0.5 - 1.1, 0, false);
+    addMesh(new THREE.BoxGeometry(1.2, 0.4, 4.4), stoneMat, gx - gw * 0.5 - 1.1, 0.2, gz, 0, false);
+
+    // Main white-plaster civic walls & dark Su-style eaves cornice
+    addMesh(new THREE.BoxGeometry(gw, wallH, gd), plasterMat, gx, baseY + wallH * 0.5, gz);
+    addMesh(new THREE.BoxGeometry(gw + 1.2, 0.36, gd + 1.2), darkTrimMat, gx, baseY + wallH + 0.06, gz);
+
+    // Authentic Jiangnan dual-pitched gable roof (gable triangles facing North toward 芦荡路 & South toward community!)
+    const gableShape = new THREE.Shape();
+    gableShape.moveTo(-gw * 0.5, 0);
+    gableShape.lineTo(gw * 0.5, 0);
+    gableShape.lineTo(0, ridgeRise);
+    gableShape.closePath();
+    const gableGeom = new THREE.ExtrudeGeometry(gableShape, { depth: gd, bevelEnabled: false });
+    gableGeom.translate(0, 0, -gd * 0.5);
+    gableGeom.computeVertexNormals();
+    addMesh(gableGeom, plasterMat, gx, baseY + wallH, gz);
+
+    const halfSpan = gw * 0.5 + 0.85;
+    const slopeLen = Math.hypot(halfSpan, ridgeRise + 0.32);
+    const slopeAngle = Math.atan2(ridgeRise + 0.32, halfSpan);
+    const roofMidY = baseY + wallH + ridgeRise * 0.48;
+    for (const side of [-1, 1]) {
+      const slopeMesh = addMesh(
+        new THREE.BoxGeometry(slopeLen, 0.34, gd + 1.5),
+        roofTileMat,
+        gx + side * (halfSpan * 0.5),
+        roofMidY,
+        gz,
+      );
+      slopeMesh.rotation.z = -side * slopeAngle;
+
+      // Dark Su-style sloped gable fascia trim along North & South gable edges
+      for (const faceZ of [-gd * 0.5 - 0.14, gd * 0.5 + 0.14]) {
+        const barge = addMesh(
+          new THREE.BoxGeometry(slopeLen + 0.2, 0.38, 0.36),
+          darkTrimMat,
+          gx + side * (halfSpan * 0.5),
+          roofMidY + 0.08,
+          gz + faceZ,
+        );
+        barge.rotation.z = -side * slopeAngle;
+      }
+    }
+    // Raised central N-S ridge beam
+    addMesh(new THREE.BoxGeometry(0.56, 0.52, gd + 1.8), darkTrimMat, gx, baseY + wallH + ridgeRise + 0.2, gz);
+
+    // Glazed double entrance doors on North (facing 芦荡路) & service windows on West/South/East
+    addMesh(new THREE.BoxGeometry(4.4, 3.6, 0.2), this.guardGlassMat, gx, baseY + 1.85, gz - gd * 0.5 - 0.06, 0, false);
+    addMesh(new THREE.BoxGeometry(4.8, 0.34, 1.3), darkTrimMat, gx, baseY + 3.85, gz - gd * 0.5 - 0.65);
+    addMesh(new THREE.BoxGeometry(0.2, 2.8, 5.2), this.guardGlassMat, gx - gw * 0.5 - 0.06, baseY + 2.35, gz, 0, false);
+    addMesh(new THREE.BoxGeometry(5.2, 2.8, 0.2), this.guardGlassMat, gx, baseY + 2.35, gz + gd * 0.5 + 0.06, 0, false);
+
+    // Prominent Horizontal Civic Plaques 「白龙桥社区服务站」 on North, South, and West facades!
+    const nPlaqueBack = addMesh(new THREE.BoxGeometry(7.2, 1.32, 0.2), darkTrimMat, gx, baseY + 4.82, gz - gd * 0.5 - 0.16);
+    nPlaqueBack.castShadow = false;
+    const nPlaque = addMesh(new THREE.PlaneGeometry(6.9, 1.18), hSignMat, gx, baseY + 4.82, gz - gd * 0.5 - 0.28, Math.PI, false);
+    nPlaque.receiveShadow = false;
+
+    const sPlaqueBack = addMesh(new THREE.BoxGeometry(7.0, 1.28, 0.2), darkTrimMat, gx, baseY + 4.82, gz + gd * 0.5 + 0.16);
+    sPlaqueBack.castShadow = false;
+    const sPlaque = addMesh(new THREE.PlaneGeometry(6.7, 1.14), hSignMat, gx, baseY + 4.82, gz + gd * 0.5 + 0.28, 0, false);
+    sPlaque.receiveShadow = false;
+
+    const wPlaqueBack = addMesh(new THREE.BoxGeometry(0.2, 1.15, 6.0), darkTrimMat, gx - gw * 0.5 - 0.16, baseY + 4.78, gz);
+    wPlaqueBack.castShadow = false;
+    const wPlaque = addMesh(new THREE.PlaneGeometry(5.7, 1.02), hSignMat, gx - gw * 0.5 - 0.28, baseY + 4.78, gz, -Math.PI / 2, false);
+    wPlaque.receiveShadow = false;
+
+    // Dual Vertical Side Plaques flanking the North entrance (白龙桥社区服务站 + 新时代文明实践站)
+    const vPlaqueGeom = new THREE.PlaneGeometry(0.76, 3.0);
+    this.disposables.push(vPlaqueGeom);
+    const vLeft = new THREE.Mesh(vPlaqueGeom, pSignMat);
+    vLeft.position.set(gx + 3.4, baseY + 2.1, gz - gd * 0.5 - 0.1);
+    vLeft.rotation.y = Math.PI;
+    const vRight = new THREE.Mesh(vPlaqueGeom, vSignMat);
+    vRight.position.set(gx - 3.4, baseY + 2.1, gz - gd * 0.5 - 0.1);
+    vRight.rotation.y = Math.PI;
+    this.group.add(vLeft, vRight);
+
+    // Flanking Granite Boxwood Planters
+    for (const sx of [-4.6, 4.6]) {
+      addMesh(new THREE.BoxGeometry(1.8, 0.72, 1.2), stoneMat, gx + sx, 0.36, gz - gd * 0.5 - 1.15, 0, false);
+      addMesh(new THREE.BoxGeometry(1.5, 0.65, 0.92), planterGreenMat, gx + sx, 0.95, gz - gd * 0.5 - 1.15, 0, false);
+    }
+
+    // Covered Community Governance Bulletin Showcase Board (白龙桥社区 · 海棠先锋共治公示栏) beside East side
+    const bullX = gx + gw * 0.5 + 3.6;
+    const bullZ = gz + 1.4;
+    addMesh(new THREE.BoxGeometry(0.22, 3.4, 0.22), darkTrimMat, bullX - 2.1, 1.7, bullZ);
+    addMesh(new THREE.BoxGeometry(0.22, 3.4, 0.22), darkTrimMat, bullX + 2.1, 1.7, bullZ);
+    addMesh(new THREE.BoxGeometry(4.5, 2.15, 0.26), darkTrimMat, bullX, 2.25, bullZ);
+    addMesh(new THREE.BoxGeometry(5.1, 0.26, 1.05), roofTileMat, bullX, 3.45, bullZ);
+    const bullGeom = new THREE.PlaneGeometry(4.2, 1.9);
+    this.disposables.push(bullGeom);
+    const bullFront = new THREE.Mesh(bullGeom, bulletinMat);
+    bullFront.position.set(bullX, 2.25, bullZ + 0.15);
+    const bullBack = new THREE.Mesh(bullGeom, bulletinMat);
+    bullBack.position.set(bullX, 2.25, bullZ - 0.15);
+    bullBack.rotation.y = Math.PI;
+    this.group.add(bullFront, bullBack);
+
+    // Community Station Flagpole with gently fluttering red flag on NE plaza corner
+    const poleX = gx + gw * 0.5 + 2.6;
+    const poleZ = gz - gd * 0.5 - 0.2;
+    addMesh(new THREE.BoxGeometry(1.0, 0.5, 1.0), stoneMat, poleX, 0.25, poleZ, 0, false);
+    addMesh(new THREE.CylinderGeometry(0.1, 0.15, 11.2, 10), poleMat, poleX, 5.85, poleZ);
+    addMesh(new THREE.SphereGeometry(0.22, 10, 10), poleMat, poleX, 11.55, poleZ, 0, false);
+    const flagGeom = new THREE.PlaneGeometry(2.8, 1.85, 8, 4);
+    this.disposables.push(flagGeom);
+    const flagMesh = new THREE.Mesh(flagGeom, flagMat);
+    flagMesh.position.set(poleX + 1.45, 10.4, poleZ);
+    flagMesh.castShadow = true;
+    this.stationFlagMesh = flagMesh;
+    this.group.add(flagMesh);
 
     // 2. West-side Inscribed Jiangnan Feature Wall (白龙桥社区景墙) at x = 694, z = 76.5
     const wx = NORTH_GATE.west - 5.5;
@@ -1301,6 +1452,18 @@ export class EnvironmentSystem {
         this.currentDusk = this.targetDusk;
       }
       this.applyLightingBlend(this.currentDusk);
+    }
+
+    // Gentle breeze ripple on North Gate Community Service Station flag
+    if (this.stationFlagMesh) {
+      const pos = this.stationFlagMesh.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const distFromPole = (x + 1.4) / 2.8;
+        const wave = Math.sin(elapsed * 3.1 - distFromPole * 4.5) * 0.2 * distFromPole;
+        pos.setZ(i, wave);
+      }
+      pos.needsUpdate = true;
     }
 
     // Calm outer-road vehicles (realistic 3D GLB fleet)

@@ -75,8 +75,9 @@ export function hydrateHouseholds(rawList: RawHouseholdRecord[]): HouseholdRecor
       pioneerName: grid.name,
       pioneerPhone: grid.phone,
       zoneName: ZONE_NAMES[r.zone],
-      isServiceCenter: r.id === 320,
-      isKeySafety: Boolean(r.workshop) || r.id === 320,
+      isServiceCenter: false,
+      isTeaHouse: r.id === 421,
+      isKeySafety: Boolean(r.workshop) || r.id === 421,
     };
   });
 }
@@ -194,7 +195,7 @@ export function isHouseholdHighlighted(
     return h.tags.length > 0;
   }
   if (state.theme === 'safety' && !state.onlyWorkshops) {
-    return Boolean(h.workshop) || h.isServiceCenter || Boolean(VERIFIED_STREET_SHOPS[h.id]);
+    return Boolean(h.workshop) || h.isTeaHouse || Boolean(VERIFIED_STREET_SHOPS[h.id]);
   }
   return true;
 }
@@ -241,7 +242,7 @@ export function searchHouseholds(
       if (h.names.some((n) => n.toLowerCase().includes(q))) return true;
       if (h.pioneerName.toLowerCase().includes(q)) return true;
       if (h.workshop && h.workshop.toLowerCase().includes(q)) return true;
-      if (h.isServiceCenter && ('党群服务中心'.includes(q) || '退役军人'.includes(q) || '新就业'.includes(q))) return true;
+      if (h.isTeaHouse && ('白龙桥社区老茶馆'.includes(q) || '老茶馆'.includes(q) || '茶馆'.includes(q))) return true;
       const shop = VERIFIED_STREET_SHOPS[h.id];
       if (
         shop &&

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { SPATIAL_BY_ID, WORLD_DEPTH, WORLD_WIDTH } from '../data/spatialLayout';
+import { COMMUNITY_SERVICE_STATION, SPATIAL_BY_ID, WORLD_DEPTH, WORLD_WIDTH } from '../data/spatialLayout';
 import type { DashboardFilterState, HouseholdRecord, LightingMode, ZoneId } from '../data/types';
 import { BuildingsSystem } from './buildings';
 import { EnvironmentSystem } from './environment';
@@ -122,6 +122,9 @@ export class BailongqiaoScene {
       },
       onFlyToPoint: (x, z, distance) => {
         this.flyToPoint(x, z, distance);
+      },
+      onFlyToServiceStation: () => {
+        this.flyToServiceStation();
       },
     });
 
@@ -299,6 +302,20 @@ export class BailongqiaoScene {
     this.flyToPoint(cx, cz, distance);
   }
 
+  public flyToServiceStation(): void {
+    if (this.disposed) return;
+    this.ensureOrbitMode();
+    const isMobile = this.viewportW <= 960;
+    const sx = COMMUNITY_SERVICE_STATION.x;
+    const sz = COMMUNITY_SERVICE_STATION.z;
+    // Scenic NW vantage framing the North entrance plaque, gable roof, North Gate barrier & Yangzhong Rd
+    const target = new THREE.Vector3(sx - 6, 4.5, sz + (isMobile ? 12 : 4));
+    const pos = isMobile
+      ? new THREE.Vector3(sx - 56, 62, sz - 84)
+      : new THREE.Vector3(sx - 46, 44, sz - 66);
+    this.startFlight(pos, target, 760);
+  }
+
   public flyToHouse(id: number): void {
     if (this.disposed) return;
     const info = this.buildings.getBuildingInfo(id);
@@ -311,23 +328,22 @@ export class BailongqiaoScene {
     }
 
     const isMobile = this.viewportW <= 960;
-    const isCivic = info.spatial.isServiceCenter;
+    const isFeatured = info.spatial.isTeaHouse;
     // Shift target southward on mobile so the ENTIRE focused building & courtyard sit cleanly above the bottom sheet
     const zLead = isMobile ? 46 : 4;
     const target = new THREE.Vector3(info.x, 10, info.z + zLead);
     const offsetX =
       info.spatial.facesYangzhong !== 0
         ? info.spatial.facesYangzhong * (isMobile ? 54 : 48)
-        : isCivic
+        : isFeatured
           ? isMobile
             ? 42
             : 36
           : isMobile
             ? 38
             : 32;
-    // Generous architectural showcase distance so front-row roofs never block the facade (especially 320号!)
-    const camHeight = isMobile ? (isCivic ? 168 : 154) : isCivic ? 114 : 104;
-    const camDz = isMobile ? (isCivic ? 196 : 178) : isCivic ? 142 : 128;
+    const camHeight = isMobile ? (isFeatured ? 162 : 154) : isFeatured ? 108 : 104;
+    const camDz = isMobile ? (isFeatured ? 186 : 178) : isFeatured ? 132 : 128;
     const pos = new THREE.Vector3(info.x + offsetX, camHeight, info.z + camDz);
     this.startFlight(pos, target, 760);
   }

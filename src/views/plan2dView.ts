@@ -10,6 +10,7 @@ import {
   ZONE_NAMES,
 } from '../data/metadata';
 import {
+  COMMUNITY_SERVICE_STATION,
   GREEN_ZONES,
   NORTH_GATE,
   PARKING_ZONES,
@@ -140,10 +141,10 @@ function resolveHouseVisual(
       .join('');
 
   if (state.theme === 'overview') {
-    if (h.isServiceCenter) {
-      fill = '#C84B31';
-      stroke = '#96311B';
-      symbols = '★';
+    if (h.isTeaHouse) {
+      fill = '#8C5A34';
+      stroke = '#663E20';
+      symbols = '🍵';
     } else if (h.spatial?.redRoof) {
       fill = '#B96452';
       stroke = '#8E4637';
@@ -194,10 +195,10 @@ function resolveHouseVisual(
       stroke = '#D3CDC0';
     }
   } else if (state.theme === 'safety') {
-    if (h.isServiceCenter) {
-      fill = '#C84B31';
-      stroke = '#96311B';
-      symbols = '★';
+    if (h.isTeaHouse) {
+      fill = '#8C5A34';
+      stroke = '#663E20';
+      symbols = '🍵';
     } else if (h.workshop) {
       fill = '#D4882A';
       stroke = '#A36417';
@@ -1732,7 +1733,7 @@ export class Plan2DView {
       }),
     );
 
-    // 北门景墙柱墩与标注
+    // 北门景墙柱墩、北门东侧「白龙桥社区服务站」建筑轮廓与标注
     g.appendChild(
       createSvgEl('rect', {
         x: NORTH_GATE.west - 5,
@@ -1745,20 +1746,22 @@ export class Plan2DView {
     );
     g.appendChild(
       createSvgEl('rect', {
-        x: NORTH_GATE.east - 4,
-        y: NORTH_GATE.z - 4,
-        width: 9,
-        height: 8,
-        rx: 1.5,
+        x: COMMUNITY_SERVICE_STATION.x - COMMUNITY_SERVICE_STATION.width / 2,
+        y: COMMUNITY_SERVICE_STATION.z - COMMUNITY_SERVICE_STATION.depth / 2,
+        width: COMMUNITY_SERVICE_STATION.width,
+        height: COMMUNITY_SERVICE_STATION.depth,
+        rx: 2,
         fill: '#1F5E52',
+        stroke: '#FCFBF7',
+        'stroke-width': 1.2,
       }),
     );
     g.appendChild(
-      createMapPillLabel((NORTH_GATE.west + NORTH_GATE.east) / 2, NORTH_GATE.z, '北门', {
+      createMapPillLabel(COMMUNITY_SERVICE_STATION.x + 12, COMMUNITY_SERVICE_STATION.z - 15, '★ 北门 · 社区服务站', {
         bg: '#1F5E52',
-        border: '#16463D',
+        border: '#FCFBF7',
         color: '#FCFBF7',
-        fontSize: 9.8,
+        fontSize: 8.8,
         fontWeight: 700,
       }),
     );
@@ -1795,10 +1798,10 @@ export class Plan2DView {
       }),
     );
 
-    // 320 号党群服务中心精致标牌（精准嵌入 6–7 排巷道空间，可点击聚焦）
-    const svc = this.householdsById.get(320);
-    if (svc?.spatial) {
-      const { outer, inner } = createUprightAnchor(svc.spatial.adjustedX, svc.spatial.z);
+    // 421 号「白龙桥社区老茶馆」精致标牌（可点击聚焦）
+    const teahouse = this.householdsById.get(421);
+    if (teahouse?.spatial) {
+      const { outer, inner } = createUprightAnchor(teahouse.spatial.adjustedX, teahouse.spatial.z);
       outer.classList.add('blq-plan2d-service-pin');
 
       inner.appendChild(
@@ -1807,7 +1810,7 @@ export class Plan2DView {
           y1: -11.5,
           x2: 0,
           y2: -15.5,
-          stroke: '#C84B31',
+          stroke: '#8C5A34',
           'stroke-width': 1.25,
         }),
       );
@@ -1816,19 +1819,19 @@ export class Plan2DView {
           cx: 0,
           cy: -11.5,
           r: 2.1,
-          fill: '#C84B31',
+          fill: '#8C5A34',
           stroke: '#FCFBF7',
           'stroke-width': 0.85,
         }),
       );
       inner.appendChild(
         createSvgEl('rect', {
-          x: -48,
+          x: -50,
           y: -30.5,
-          width: 96,
+          width: 100,
           height: 15.5,
           rx: 7.75,
-          fill: '#C84B31',
+          fill: '#7A4E2D',
           stroke: '#FCFBF7',
           'stroke-width': 1.15,
         }),
@@ -1842,18 +1845,18 @@ export class Plan2DView {
         'font-weight': 700,
         fill: '#FCFBF7',
       });
-      t.textContent = '★ 320号 · 党群中心';
+      t.textContent = '🍵 421号 · 社区老茶馆';
       inner.appendChild(t);
 
       outer.addEventListener('click', (e) => {
         if (this.isDragging) return;
         e.stopPropagation();
-        this.callbacks.onSelectHouse(320);
+        this.callbacks.onSelectHouse(421);
       });
       outer.addEventListener('pointerenter', (e) => {
         if (this.isDragging) return;
-        this.callbacks.onHoverHouse(320);
-        this.showTooltip(svc, e.clientX, e.clientY);
+        this.callbacks.onHoverHouse(421);
+        this.showTooltip(teahouse, e.clientX, e.clientY);
       });
       outer.addEventListener('pointerleave', () => {
         this.callbacks.onHoverHouse(null);
@@ -2359,7 +2362,7 @@ export class Plan2DView {
       .join('');
 
     const extras: string[] = [];
-    if (h.isServiceCenter) extras.push('★ 社区党群服务中心');
+    if (h.isTeaHouse) extras.push('🍵 白龙桥社区老茶馆');
     if (h.workshop) extras.push(`⚙ ${h.workshop}`);
 
     this.tooltipEl.innerHTML = `
@@ -2801,18 +2804,31 @@ export class MiniRadarMap {
       t.textContent = ch;
       radarLabels.appendChild(t);
     });
-    const svcMini = this.householdsById.get(320);
-    if (svcMini?.spatial) {
-      const star = createSvgEl('circle', {
-        cx: svcMini.spatial.adjustedX.toFixed(1),
-        cy: svcMini.spatial.z.toFixed(1),
+    // 北门社区服务站星标 & 421号社区老茶馆微缩点标
+    radarLabels.appendChild(
+      createSvgEl('circle', {
+        cx: COMMUNITY_SERVICE_STATION.x.toFixed(1),
+        cy: COMMUNITY_SERVICE_STATION.z.toFixed(1),
         r: 9,
-        fill: '#D4882A',
+        fill: '#1F5E52',
         stroke: '#FCFBF7',
         'stroke-width': 2.5,
-        opacity: 0.92,
-      });
-      radarLabels.appendChild(star);
+        opacity: 0.94,
+      }),
+    );
+    const thMini = this.householdsById.get(421);
+    if (thMini?.spatial) {
+      radarLabels.appendChild(
+        createSvgEl('circle', {
+          cx: thMini.spatial.adjustedX.toFixed(1),
+          cy: thMini.spatial.z.toFixed(1),
+          r: 8.5,
+          fill: '#8C5A34',
+          stroke: '#FCFBF7',
+          'stroke-width': 2.5,
+          opacity: 0.92,
+        }),
+      );
     }
     this.svgEl.appendChild(radarLabels);
 

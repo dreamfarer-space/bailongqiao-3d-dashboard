@@ -18,6 +18,14 @@ export const PARKING_ZONES: ReadonlyArray<readonly [number, number, number, numb
 /** 北门门岗与社区入口景墙参数 */
 export const NORTH_GATE = { east: 741, west: 700, z: 76 } as const;
 
+/** 北门东侧「白龙桥社区服务站」空间定位（芦荡路与杨中路北门东侧独立建筑） */
+export const COMMUNITY_SERVICE_STATION = {
+  x: 743.5,
+  z: 79.5,
+  width: 12.2,
+  depth: 9.2,
+} as const;
+
 /** 航拍图识别为红褐/绛红瓦屋顶的门牌号集合 */
 export const RED_ROOF_IDS = new Set<number>([10,11,15,27,30,31,47,50,51,68,79,82,86,144,153,158,186,234,240,241,256,279,280,281,282,283,287,304,308,309,328,329,334,335,336,354,356,360,383,384,404,427,429,203,208,222,224,243,264,297,298,315,320,339,340,342,344,345,392,394,414,433]);
 
@@ -60,7 +68,8 @@ export const SPATIAL_BUILDINGS: SpatialBuilding[] = RAW_SPATIAL_BUILDINGS.map((b
   return {
     ...b,
     redRoof: RED_ROOF_IDS.has(b.id),
-    isServiceCenter: b.id === 320,
+    isServiceCenter: false,
+    isTeaHouse: b.id === 421,
     facesYangzhong: computeYangzhongFacing(adjustedX, alleyWidth),
     alleyWidth,
     adjustedX,

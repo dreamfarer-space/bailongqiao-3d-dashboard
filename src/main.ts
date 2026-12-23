@@ -259,7 +259,7 @@ function bootstrap(): void {
       }
       const h = HOUSEHOLD_BY_ID.get(id);
       if (h) {
-        const title = h.isServiceCenter ? `${h.id} 号 · 党群服务中心` : `${h.id} 号`;
+        const title = h.isTeaHouse ? `${h.id} 号 · 白龙桥社区老茶馆` : `${h.id} 号`;
         ui.showToast(`已定位：${title}`);
       }
     }
@@ -327,6 +327,16 @@ function bootstrap(): void {
       onToggleTag: handleToggleTag,
       onToggleWorkshops: handleToggleWorkshops,
       onSelectHouse: handleSelectHouse,
+      onFocusServiceStation: () => {
+        if (state.viewMode === '2d') {
+          plan2d.setVisible(false);
+          scene.setActive(true);
+          state.viewMode = '3d';
+          syncAll({ skipCharts: true });
+        }
+        scene.flyToServiceStation();
+        ui.showToast('已定位：北门东侧 · 白龙桥社区服务站');
+      },
       onResetView: handleResetView,
       onZoom: (factor) => {
         if (state.viewMode === '2d') {

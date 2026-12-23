@@ -53,11 +53,11 @@ export interface TextureBundle {
   groundMap: THREE.CanvasTexture;
   /** Subtle ground surface roughness/grain bump map */
   groundBump: THREE.CanvasTexture;
-  /** 320 Service Center horizontal Su-style civic plaque */
+  /** North Gate Community Service Station horizontal Su-style civic plaque */
   serviceCenterHorizontalSign: THREE.CanvasTexture;
-  /** 320 Service Center vertical side plaque */
+  /** North Gate Community Service Station vertical side plaque */
   serviceCenterVerticalSign: THREE.CanvasTexture;
-  /** 320 Service Center secondary vertical plaque (新时代文明实践站) */
+  /** North Gate Community Service Station secondary vertical plaque (新时代文明实践点) */
   serviceCenterPracticeSign: THREE.CanvasTexture;
   /** Community governance bulletin board texture */
   bulletinBoardTexture: THREE.CanvasTexture;
@@ -636,7 +636,7 @@ function createGroundTextures(anisotropy: number): {
     const bw = b.alleyWidth + 0.8;
     const x0 = b.adjustedX - bw / 2;
     const z0 = b.z - 9.2;
-    ctx.fillStyle = b.isServiceCenter ? '#dfd9cc' : '#e0ddd4';
+    ctx.fillStyle = b.isTeaHouse ? '#e3dccd' : '#e0ddd4';
     ctx.fillRect(sx(x0), sz(z0), sx(bw), sz(24.0));
     ctx.strokeStyle = 'rgba(155, 150, 140, 0.34)';
     ctx.lineWidth = 1.2;
@@ -941,7 +941,7 @@ function createSignageTextures(anisotropy: number): {
   busStopSignTexture: THREE.CanvasTexture;
   northGateWallTexture: THREE.CanvasTexture;
 } {
-  // 1. 320号 Horizontal Civic Plaque (红底金边苏式横匾)
+  // 1. North Gate Community Service Station Horizontal Civic Plaque (红底金边苏式横匾)
   const { canvas: hCanvas, ctx: hctx } = makeCanvas(1024, 192);
   const hg = hctx.createLinearGradient(0, 0, 0, 192);
   hg.addColorStop(0.0, '#a63128');
@@ -958,14 +958,13 @@ function createSignageTextures(anisotropy: number): {
   hctx.lineWidth = 2;
   hctx.strokeRect(20, 20, 984, 152);
 
-  // Small subtle Jiangnan emblem star on left
   hctx.fillStyle = '#f2da9d';
-  hctx.font = '700 58px "Microsoft YaHei", "PingFang SC", "Noto Sans SC", serif';
+  hctx.font = '700 66px "Microsoft YaHei", "PingFang SC", "Noto Sans SC", serif';
   hctx.textAlign = 'center';
   hctx.textBaseline = 'middle';
-  hctx.fillText('白龙桥社区党群服务中心', 512, 98);
+  hctx.fillText('白龙桥社区服务站', 512, 98);
 
-  // 2. 320号 Vertical Side Plaque (米白红字苏式竖匾)
+  // 2. Community Service Station Vertical Side Plaque (米白红字苏式竖匾)
   const { canvas: vCanvas, ctx: vctx } = makeCanvas(160, 640);
   vctx.fillStyle = '#f7f3e8';
   vctx.fillRect(0, 0, 160, 640);
@@ -976,13 +975,13 @@ function createSignageTextures(anisotropy: number): {
   vctx.lineWidth = 2;
   vctx.strokeRect(16, 16, 128, 608);
 
-  const chars = '白龙桥社区党群服务中心'.split('');
+  const chars = '白龙桥社区服务站'.split('');
   vctx.fillStyle = '#9a2c24';
-  vctx.font = '700 38px "STKaiti", "KaiTi", "Microsoft YaHei", serif';
+  vctx.font = '700 44px "STKaiti", "KaiTi", "Microsoft YaHei", serif';
   vctx.textAlign = 'center';
   vctx.textBaseline = 'middle';
-  const startY = 58;
-  const stepY = 524 / (chars.length - 1);
+  const startY = 76;
+  const stepY = 488 / (chars.length - 1);
   chars.forEach((ch, idx) => {
     vctx.fillText(ch, 80, startY + idx * stepY);
   });

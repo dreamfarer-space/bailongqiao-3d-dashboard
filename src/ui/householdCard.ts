@@ -35,11 +35,9 @@ export function renderHouseholdCard(
   const formattedNames =
     household.names.length > 0
       ? household.names.map((n) => formatPersonName(n, masked)).join('、')
-      : household.isServiceCenter
-        ? '白龙桥社区党群服务中心'
-        : household.occupied
-          ? '实住登记户'
-          : '空置 / 待建宅基地';
+      : household.occupied
+        ? '实住登记户'
+        : '空置 / 待建宅基地';
 
   const pioneerDisplayName = formatPersonName(household.pioneerName || grid.name, masked);
   const pioneerDisplayPhone = formatPhone(household.pioneerPhone || grid.phone, masked);
@@ -59,9 +57,14 @@ export function renderHouseholdCard(
     `
     : '';
 
+  const teahousePill = household.isTeaHouse
+    ? `<span class="hc-tag-pill" style="background:#F7EFE4;color:#7A4E2D;border-color:#7A4E2D44;">🍵 白龙桥社区老茶馆 · 邻里活动点</span>`
+    : '';
+
   const tagsHtml =
-    household.tags.length > 0
-      ? household.tags
+    household.tags.length > 0 || teahousePill
+      ? teahousePill +
+        household.tags
           .map((tagKey) => {
             const meta = SPECIAL_TAGS[tagKey];
             return `
@@ -76,9 +79,7 @@ export function renderHouseholdCard(
             `;
           })
           .join('')
-      : household.isServiceCenter
-        ? `<span class="hc-tag-pill" style="background:#FDEEEB;color:#C84B31;border-color:#C84B3138;">🏛 社区公共服务阵地</span>`
-        : `<span class="hc-tag-normal">${household.occupied ? '实住居民户' : '未建 / 空置编号'}</span>`;
+      : `<span class="hc-tag-normal">${household.occupied ? '实住居民户' : '未建 / 空置编号'}</span>`;
 
   const workshopHtml = household.workshop
     ? `
@@ -133,7 +134,7 @@ export function renderHouseholdCard(
         <div class="hc-head-left">
           <div class="hc-door-row">
             <span class="hc-door-num">${household.id} 号</span>
-            ${household.isServiceCenter ? '<span class="hc-center-seal">党群服务中心</span>' : ''}
+            ${household.isTeaHouse ? '<span class="hc-center-seal">社区老茶馆</span>' : ''}
             ${!household.occupied ? '<span class="hc-vacant-pill">空置地块</span>' : ''}
             ${villageBadgeHtml}
           </div>

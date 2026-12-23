@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { NORTH_GATE, SPATIAL_BY_ID } from '../data/spatialLayout';
+import { COMMUNITY_SERVICE_STATION, NORTH_GATE, SPATIAL_BY_ID } from '../data/spatialLayout';
 import type { BuildingBounds } from './buildings';
 
-export type WalkTarget = 'north' | 'yangzhong' | 'center' | { houseId: number };
+export type WalkTarget = 'north' | 'station' | 'yangzhong' | 'teahouse' | { houseId: number };
 
 const EYE_HEIGHT = 3.55; // ~1.78m human eye level (2 world units ≈ 1 meter)
 const WALK_SPEED = 24;
@@ -128,21 +128,29 @@ export class WalkController {
       this.yaw = Math.PI; // looking South (+Z)
       this.pitch = -0.02;
       spotLabel = '北门入口 · 扬中路北段';
+    } else if (target === 'station') {
+      // Standing cleanly on North Gate crosswalk plaza looking SE directly at 白龙桥社区服务站
+      const sx = COMMUNITY_SERVICE_STATION.x;
+      const sz = COMMUNITY_SERVICE_STATION.z;
+      this.position.set(724, EYE_HEIGHT + 0.25, 62);
+      this.yaw = Math.atan2(this.position.x - sx, this.position.z - sz);
+      this.pitch = 0.04;
+      spotLabel = '北门东侧 · 白龙桥社区服务站';
     } else if (target === 'yangzhong') {
       // Mid-way along bustling Yangzhong Road looking slightly NW across shops
       this.position.set(720, EYE_HEIGHT, 345);
       this.yaw = 0.22; // looking North-West
       this.pitch = 0.02;
       spotLabel = '扬中路商业主街';
-    } else if (target === 'center') {
-      const sc = SPATIAL_BY_ID.get(320);
-      const sx = sc?.adjustedX ?? 259;
-      const sz = sc?.z ?? 333;
-      // Stand obliquely across the south lane so the ENTIRE Service Center portico, full Chinese plaque & red roof fit in portrait & desktop frames
-      this.position.set(sx + 25, EYE_HEIGHT + 0.5, sz + 31.5);
-      this.yaw = Math.atan2(this.position.x - (sx - 1), this.position.z - (sz - 1));
-      this.pitch = 0.14;
-      spotLabel = '320号 · 社区党群服务中心门前';
+    } else if (target === 'teahouse') {
+      const th = SPATIAL_BY_ID.get(421);
+      const sx = th?.adjustedX ?? 142.5;
+      const sz = th?.z ?? 155.5;
+      // Stand obliquely across the south lane facing 421号「白龙桥社区老茶馆」
+      this.position.set(sx + 16, EYE_HEIGHT + 0.35, sz + 26.5);
+      this.yaw = Math.atan2(this.position.x - sx, this.position.z - (sz - 1));
+      this.pitch = 0.12;
+      spotLabel = '421号 · 白龙桥社区老茶馆门前';
     } else {
       const b = SPATIAL_BY_ID.get(target.houseId);
       if (b) {
@@ -158,7 +166,7 @@ export class WalkController {
           this.yaw = Math.atan2(this.position.x - b.adjustedX, this.position.z - (b.z - 2));
           this.pitch = 0.16;
         }
-        spotLabel = b.isServiceCenter ? '320号 · 党群服务中心门前' : `${b.id}号门前巷道`;
+        spotLabel = b.isTeaHouse ? '421号 · 白龙桥社区老茶馆门前' : `${b.id}号门前巷道`;
       } else {
         this.position.set(720, EYE_HEIGHT, 345);
         this.yaw = 0;
@@ -242,8 +250,18 @@ export class WalkController {
     this.position.x = Math.max(18, Math.min(1201, this.position.x));
     this.position.z = Math.max(16, Math.min(646, this.position.z));
 
-    // Circle vs AABB pushout against all 356 building footprints
-    for (const b of this.boundsList) {
+    // Circle vs AABB pushout against all 356 building footprints + North Gate Community Service Station
+    const stationBox = {
+      minX: COMMUNITY_SERVICE_STATION.x - COMMUNITY_SERVICE_STATION.width * 0.5 - 0.6,
+      maxX: COMMUNITY_SERVICE_STATION.x + COMMUNITY_SERVICE_STATION.width * 0.5 + 0.6,
+      minZ: COMMUNITY_SERVICE_STATION.z - COMMUNITY_SERVICE_STATION.depth * 0.5 - 0.6,
+      maxZ: COMMUNITY_SERVICE_STATION.z + COMMUNITY_SERVICE_STATION.depth * 0.5 + 0.6,
+    };
+    const allBoxes: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [
+      ...this.boundsList,
+      stationBox,
+    ];
+    for (const b of allBoxes) {
       const closestX = Math.max(b.minX, Math.min(this.position.x, b.maxX));
       const closestZ = Math.max(b.minZ, Math.min(this.position.z, b.maxZ));
       const dx = this.position.x - closestX;

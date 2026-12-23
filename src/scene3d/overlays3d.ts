@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { formatPersonName, hasActiveContrastFilter, isHouseholdHighlighted } from '../data/analytics';
 import { SPECIAL_TAGS } from '../data/metadata';
-import { NORTH_GATE, SPATIAL_BY_ID } from '../data/spatialLayout';
+import { COMMUNITY_SERVICE_STATION, SPATIAL_BY_ID } from '../data/spatialLayout';
 import type { DashboardFilterState, HouseholdRecord, SpecialTag } from '../data/types';
 
 export interface OverlayCallbacks {
   onSelectHouse: (id: number) => void;
   onFlyToPoint: (x: number, z: number, distance?: number) => void;
+  onFlyToServiceStation?: () => void;
 }
 
 interface Rect2D {
@@ -20,10 +21,11 @@ interface LandmarkDef {
   key: string;
   label: string;
   sub?: string;
-  variant: 'civic' | 'gate' | 'road' | 'water';
+  variant: 'civic' | 'teahouse' | 'gate' | 'road' | 'water';
   worldPos: THREE.Vector3;
   flyTarget: { x: number; z: number; distance: number };
   selectHouseId?: number;
+  isServiceStation?: boolean;
   el?: HTMLButtonElement;
 }
 
@@ -101,6 +103,14 @@ function injectOverlayStyles(): void {
   border-color: rgba(236, 219, 178, 0.72);
   padding: 5px 11px;
   font-size: 12.5px;
+}
+
+.blq-plaque--teahouse {
+  background: rgba(122, 78, 45, 0.96);
+  color: #fcfbf7;
+  border-color: rgba(242, 224, 178, 0.8);
+  padding: 4.5px 10px;
+  font-size: 12px;
 }
 
 .blq-plaque--selected {
@@ -209,7 +219,8 @@ function injectOverlayStyles(): void {
     border-radius: 5px;
   }
   .blq-plaque--selected,
-  .blq-plaque--civic {
+  .blq-plaque--civic,
+  .blq-plaque--teahouse {
     font-size: 11px;
     padding: 4px 8px;
   }
@@ -309,22 +320,23 @@ export class Overlays3D {
     container.appendChild(this.root);
 
     // 1. Persistent Bird's-Eye Landmark Plaques
-    const sc320 = SPATIAL_BY_ID.get(320);
+    const th421 = SPATIAL_BY_ID.get(421);
     this.landmarks = [
       {
-        key: 'service-center',
-        label: '320号 · 党群服务中心',
+        key: 'service-station',
+        label: '北门 · 社区服务站',
         variant: 'civic',
-        worldPos: new THREE.Vector3(sc320?.adjustedX ?? 259, 25.5, (sc320?.z ?? 333) - 1),
-        flyTarget: { x: sc320?.adjustedX ?? 259, z: sc320?.z ?? 333, distance: 210 },
-        selectHouseId: 320,
+        worldPos: new THREE.Vector3(COMMUNITY_SERVICE_STATION.x, 12.5, COMMUNITY_SERVICE_STATION.z),
+        flyTarget: { x: COMMUNITY_SERVICE_STATION.x, z: COMMUNITY_SERVICE_STATION.z, distance: 135 },
+        isServiceStation: true,
       },
       {
-        key: 'north-gate',
-        label: '北门 · 芦荡路',
-        variant: 'gate',
-        worldPos: new THREE.Vector3(720, 10.5, NORTH_GATE.z),
-        flyTarget: { x: 720, z: 118, distance: 260 },
+        key: 'teahouse-421',
+        label: '421号 · 社区老茶馆',
+        variant: 'teahouse',
+        worldPos: new THREE.Vector3(th421?.adjustedX ?? 142.5, 25.5, (th421?.z ?? 155.5) - 1),
+        flyTarget: { x: th421?.adjustedX ?? 142.5, z: th421?.z ?? 155.5, distance: 190 },
+        selectHouseId: 421,
       },
       {
         key: 'south-gate',
@@ -360,22 +372,24 @@ export class Overlays3D {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'blq-ov-item';
-      btn.style.zIndex = lm.variant === 'civic' ? '28' : '18';
+      btn.style.zIndex = lm.variant === 'civic' || lm.variant === 'teahouse' ? '28' : '18';
 
       const card = document.createElement('span');
       card.className = `blq-plaque ${
         lm.variant === 'civic'
           ? 'blq-plaque--civic'
-          : lm.variant === 'road'
-            ? 'blq-plaque--road'
-            : lm.variant === 'water'
-              ? 'blq-plaque--water'
-              : ''
+          : lm.variant === 'teahouse'
+            ? 'blq-plaque--teahouse'
+            : lm.variant === 'road'
+              ? 'blq-plaque--road'
+              : lm.variant === 'water'
+                ? 'blq-plaque--water'
+                : ''
       }`;
       card.textContent = lm.label;
 
       const stem = document.createElement('span');
-      stem.className = `blq-stem ${lm.variant === 'civic' ? 'blq-stem--civic' : ''}`;
+      stem.className = `blq-stem ${lm.variant === 'civic' || lm.variant === 'teahouse' ? 'blq-stem--civic' : ''}`;
 
       const dot = document.createElement('span');
       dot.className = 'blq-dot';
@@ -383,8 +397,9 @@ export class Overlays3D {
       btn.append(card, stem, dot);
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (lm.selectHouseId !== undefined) {
-          // Only trigger onSelectHouse (which executes calibrated flyToHouse without double-flight conflict)
+        if (lm.isServiceStation && this.callbacks.onFlyToServiceStation) {
+          this.callbacks.onFlyToServiceStation();
+        } else if (lm.selectHouseId !== undefined) {
           this.callbacks.onSelectHouse(lm.selectHouseId);
         } else {
           this.callbacks.onFlyToPoint(lm.flyTarget.x, lm.flyTarget.z, lm.flyTarget.distance);
@@ -476,12 +491,12 @@ export class Overlays3D {
     // Update Selected House Hero Card content immediately
     const sel = state.selectedHouseId !== null ? this.householdById.get(state.selectedHouseId) : undefined;
     if (sel) {
-      const isCivic = sel.isServiceCenter;
-      this.selectedCard.className = isCivic
+      const isSpecial = sel.isTeaHouse;
+      this.selectedCard.className = isSpecial
         ? 'blq-plaque blq-plaque--selected-civic'
         : 'blq-plaque blq-plaque--selected';
-      const nameStr = isCivic
-        ? '社区党群服务中心'
+      const nameStr = sel.isTeaHouse
+        ? '白龙桥社区老茶馆'
         : sel.names.length > 0
           ? formatPersonName(sel.names[0], state.privacyMasked)
           : `${sel.zoneName}`;
@@ -501,8 +516,8 @@ export class Overlays3D {
         ? this.householdById.get(state.hoveredHouseId)
         : undefined;
     if (hov) {
-      const nameStr = hov.isServiceCenter
-        ? '党群服务中心'
+      const nameStr = hov.isTeaHouse
+        ? '社区老茶馆'
         : hov.names.length > 0
           ? formatPersonName(hov.names[0], state.privacyMasked)
           : hov.zoneName;
@@ -528,10 +543,10 @@ export class Overlays3D {
         let priority = 1;
 
         if (state.theme === 'safety' || state.onlyWorkshops) {
-          if (h.isServiceCenter) {
-            symbol = '🏛';
-            bgColor = '#1f5e52';
-            borderColor = '#e6d3a3';
+          if (h.isTeaHouse) {
+            symbol = '🍵';
+            bgColor = '#7A4E2D';
+            borderColor = '#f5e6c8';
             textColor = '#fcfbf7';
             priority = 10;
           } else if (h.workshop) {
@@ -674,7 +689,7 @@ export class Overlays3D {
     if (!isWalking && state && state.selectedHouseId !== null) {
       const sp = SPATIAL_BY_ID.get(state.selectedHouseId);
       if (sp) {
-        const pos = new THREE.Vector3(sp.adjustedX, sp.isServiceCenter ? 28.5 : 27.5, sp.z - 1.0);
+        const pos = new THREE.Vector3(sp.adjustedX, sp.isTeaHouse ? 28.0 : 27.5, sp.z - 1.0);
         const p = this.projectToScreen(pos, camera, width, height, 28, marginTop - 8, 40);
         if (p.visible) {
           this.placeElement(this.selectedEl, p.x, p.y);
@@ -727,7 +742,7 @@ export class Overlays3D {
         this.hideElement(lm.el);
         continue;
       }
-      if (hasSelectedHouse && lm.variant !== 'civic') {
+      if (hasSelectedHouse && lm.variant !== 'civic' && lm.variant !== 'teahouse') {
         this.hideElement(lm.el);
         continue;
       }
@@ -735,15 +750,15 @@ export class Overlays3D {
         this.hideElement(lm.el);
         continue;
       }
-      const lmMarginX = lm.variant === 'civic' ? (isMobile ? 48 : 64) : marginX;
+      const lmMarginX = lm.variant === 'civic' || lm.variant === 'teahouse' ? (isMobile ? 48 : 64) : marginX;
       const p = this.projectToScreen(lm.worldPos, camera, width, height, lmMarginX, marginTop, marginBottom);
       if (!p.visible) {
         this.hideElement(lm.el);
         continue;
       }
-      const halfW = lm.variant === 'civic' ? 76 : lm.label.length * 7 + 16;
+      const halfW = lm.variant === 'civic' || lm.variant === 'teahouse' ? 72 : lm.label.length * 7 + 16;
       const box: Rect2D = { left: p.x - halfW, right: p.x + halfW, top: p.y - 38, bottom: p.y };
-      if (lm.variant !== 'civic' && occupied.some((o) => rectsOverlap(box, o, 6))) {
+      if (lm.variant !== 'civic' && lm.variant !== 'teahouse' && occupied.some((o) => rectsOverlap(box, o, 6))) {
         this.hideElement(lm.el);
         continue;
       }

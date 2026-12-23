@@ -268,7 +268,7 @@ export class BuildingsSystem {
   private readonly metaById = new Map<number, BuildingMeta>();
   private readonly hitIdByIndex: number[] = [];
 
-  // Core residential instanced meshes (355 standard buildings)
+  // Core residential instanced meshes (all 356 Jiangnan resettlement houses)
   private readonly wallMesh: THREE.InstancedMesh;
   private readonly gableMesh: THREE.InstancedMesh;
   private readonly plinthMesh: THREE.InstancedMesh;
@@ -289,15 +289,8 @@ export class BuildingsSystem {
   private readonly shopAwningMesh: THREE.InstancedMesh;
   private readonly shopAwningOrigColors: THREE.Color[] = [];
 
-  // Bespoke 320号 Service Center landmark
-  private readonly serviceCenterGroup = new THREE.Group();
-  private readonly serviceRoofMat: THREE.MeshStandardMaterial;
-  private readonly serviceWallMat: THREE.MeshStandardMaterial;
-  private readonly serviceGlassMat: THREE.MeshStandardMaterial;
-  private serviceFlagMesh: THREE.Mesh | null = null;
-  private readonly serviceTargetRoofColor = new THREE.Color('#ffffff');
-  private readonly serviceTargetWallColor = new THREE.Color('#f7f4ec');
-  private serviceUseWhiteTileTex = false;
+  // 421号「白龙桥社区老茶馆」warm Jiangnan entrance lanterns (subtle dusk glow)
+  private readonly teahouseLanternMat: THREE.MeshStandardMaterial;
 
   // Selection, hover & physical architectural pins (NO laser beams!)
   private readonly selectionFrame: THREE.Mesh;
@@ -986,33 +979,16 @@ export class BuildingsSystem {
     }
     this.flagCoreInstanceColorsUpdate();
 
-    // 6. Build bespoke 320号「白龙桥社区党群服务中心」civic landmark
-    this.serviceRoofMat = new THREE.MeshStandardMaterial({
-      map: textures.redTileColor,
-      bumpMap: textures.tileBump,
-      bumpScale: 0.65,
-      roughness: 0.68,
-      metalness: 0.06,
+    // 6. Add warm Jiangnan teahouse lanterns & planters at 421号「白龙桥社区老茶馆」
+    this.teahouseLanternMat = new THREE.MeshStandardMaterial({
+      color: '#c94b2e',
+      emissive: new THREE.Color('#ff9d4a'),
+      emissiveIntensity: 0.14,
+      roughness: 0.45,
+      metalness: 0.05,
     });
-    this.serviceWallMat = new THREE.MeshStandardMaterial({
-      map: textures.wallNeutralColor,
-      bumpMap: textures.wallBump,
-      bumpScale: 0.14,
-      color: '#f7f4ec',
-      roughness: 0.84,
-      metalness: 0.02,
-    });
-    this.serviceGlassMat = new THREE.MeshStandardMaterial({
-      map: textures.windowDayColor,
-      emissiveMap: textures.windowDuskColor,
-      emissive: new THREE.Color('#ffd084'),
-      emissiveIntensity: 0.05,
-      roughness: 0.14,
-      metalness: 0.32,
-    });
-    this.disposables.push(this.serviceRoofMat, this.serviceWallMat, this.serviceGlassMat);
-    this.buildServiceCenter320(roofGeom, gableGeom);
-    this.group.add(this.serviceCenterGroup);
+    this.disposables.push(this.teahouseLanternMat);
+    this.buildTeahouseAccents421();
 
     // 7. Selection & Hover Physical Ground Frames + Roof Stand-Pin (NO sci-fi lasers!)
     const selFrameGeom = createGroundFrameGeometry(1, 1, 0.032, 0.42);
@@ -1148,220 +1124,45 @@ export class BuildingsSystem {
   }
 
   /**
-   * Builds the bespoke Su-style civic landmark for 320号「白龙桥社区党群服务中心」.
+   * Adds warm Jiangnan teahouse entrance lanterns and cedar planters to 421号「白龙桥社区老茶馆」.
    */
-  private buildServiceCenter320(
-    roofGeom: THREE.BufferGeometry,
-    gableGeom: THREE.BufferGeometry,
-  ): void {
-    const meta = this.metaById.get(320);
+  private buildTeahouseAccents421(): void {
+    const meta = this.metaById.get(421);
     if (!meta) return;
+    const { spatial: b, bodyW, bodyD, bodyZ } = meta;
+    const cx = b.adjustedX;
+    const frontZ = bodyZ + bodyD * 0.5;
 
-    const { spatial: b, bodyW, bodyD, bodyZ, wallH } = meta;
-    const g = this.serviceCenterGroup;
-    g.position.set(b.adjustedX, 0, bodyZ);
-
-    const graniteMat = new THREE.MeshStandardMaterial({
-      color: '#9c9a94',
-      roughness: 0.85,
-      metalness: 0.04,
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: '#5a3d28',
+      roughness: 0.72,
+      metalness: 0.06,
     });
-    const darkTrimMat = new THREE.MeshStandardMaterial({
-      color: '#464a4f',
-      roughness: 0.65,
-      metalness: 0.12,
-    });
-    const stoneTrimMat = new THREE.MeshStandardMaterial({
-      color: '#e5e0d5',
-      roughness: 0.78,
-      metalness: 0.04,
-    });
-    const hSignMat = new THREE.MeshStandardMaterial({
-      map: this.textures.serviceCenterHorizontalSign,
-      roughness: 0.45,
-      metalness: 0.08,
-    });
-    const vSignMat = new THREE.MeshStandardMaterial({
-      map: this.textures.serviceCenterVerticalSign,
-      roughness: 0.5,
-      metalness: 0.05,
-    });
-    const poleMat = new THREE.MeshStandardMaterial({
-      color: '#cfd4d8',
-      roughness: 0.28,
-      metalness: 0.78,
-    });
-    const flagMat = new THREE.MeshStandardMaterial({
-      color: '#c93326',
-      roughness: 0.65,
-      metalness: 0.02,
-      side: THREE.DoubleSide,
-    });
-    this.disposables.push(graniteMat, darkTrimMat, stoneTrimMat, hSignMat, vSignMat, poleMat, flagMat);
-
-    const addBox = (
-      w: number,
-      h: number,
-      d: number,
-      x: number,
-      y: number,
-      z: number,
-      mat: THREE.Material,
-      cast = true,
-    ) => {
-      const geom = new THREE.BoxGeometry(w, h, d);
-      this.disposables.push(geom);
-      const m = new THREE.Mesh(geom, mat);
-      m.position.set(x, y, z);
-      m.castShadow = cast;
-      m.receiveShadow = true;
-      g.add(m);
-      return m;
-    };
-
-    // Wide civic granite podium & 3-step entrance stair facing south
-    addBox(bodyW + 1.4, 1.15, bodyD + 3.2, 0, 0.575, 0.8, graniteMat);
-    addBox(bodyW * 0.62, 0.76, 1.4, 0, 0.38, bodyD / 2 + 2.9, graniteMat, false);
-    addBox(bodyW * 0.66, 0.38, 1.1, 0, 0.19, bodyD / 2 + 3.9, graniteMat, false);
-
-    // Main civic plaster massing
-    addBox(bodyW + 0.4, wallH, bodyD, 0, 1.15 + wallH * 0.5, 0, this.serviceWallMat);
-
-    // Horizontal cornices & parapet trim
-    const flH = wallH / 3;
-    addBox(bodyW + 1.0, 0.42, bodyD + 0.8, 0, 1.15 + flH, 0, stoneTrimMat);
-    addBox(bodyW + 1.0, 0.42, bodyD + 0.8, 0, 1.15 + flH * 2, 0, stoneTrimMat);
-    addBox(bodyW + 1.2, 0.55, bodyD + 1.0, 0, 1.15 + wallH - 0.15, 0, darkTrimMat);
-
-    // Roof parapet pediment on south facade (苏式女儿墙)
-    addBox(bodyW * 0.56, 2.2, 0.55, 0, 1.15 + wallH + 0.9, bodyD / 2 + 0.18, this.serviceWallMat);
-    addBox(bodyW * 0.6, 0.34, 0.85, 0, 1.15 + wallH + 2.1, bodyD / 2 + 0.18, darkTrimMat);
-
-    // Gable & Overhanging Crimson Clay-Tile Su-Style Roof
-    const gable = new THREE.Mesh(gableGeom, this.serviceWallMat);
-    gable.position.set(0, 1.15 + wallH, 0);
-    gable.scale.set(bodyW + 0.3, 5.15, bodyD - 0.1);
-    gable.castShadow = true;
-    gable.receiveShadow = true;
-    g.add(gable);
-
-    const roof = new THREE.Mesh(roofGeom, this.serviceRoofMat);
-    roof.position.set(0, 1.15 + wallH, 0);
-    roof.scale.set(bodyW + 0.8, 5.15, bodyD + 0.6);
-    roof.castShadow = true;
-    roof.receiveShadow = true;
-    g.add(roof);
-
-    // Prominent ridge beam with upturned Jiangnan end ornaments
-    addBox(bodyW + 2.2, 0.68, 0.74, 0, 1.15 + wallH + 5.25, 0, darkTrimMat);
-    addBox(0.7, 1.15, 0.82, -(bodyW + 1.8) * 0.5, 1.15 + wallH + 5.45, 0, darkTrimMat);
-    addBox(0.7, 1.15, 0.82, (bodyW + 1.8) * 0.5, 1.15 + wallH + 5.45, 0, darkTrimMat);
-
-    // Grand South Portico (4 stone columns + cantilevered canopy + grand glass lobby)
-    const porticoZ = bodyD / 2 + 2.1;
-    const colXs = [-bodyW * 0.34, -bodyW * 0.14, bodyW * 0.14, bodyW * 0.34];
-    for (const cx of colXs) {
-      addBox(0.95, flH + 0.4, 0.95, cx, 1.15 + (flH + 0.4) * 0.5, porticoZ, stoneTrimMat);
-      addBox(1.2, 0.45, 1.2, cx, 1.35, porticoZ, graniteMat, false);
-      addBox(1.22, 0.38, 1.22, cx, 1.15 + flH + 0.3, porticoZ, darkTrimMat, false);
-    }
-
-    // Portico roof canopy
-    addBox(bodyW * 0.84, 0.62, 3.0, 0, 1.15 + flH + 0.72, bodyD / 2 + 1.35, darkTrimMat);
-    addBox(bodyW * 0.88, 0.28, 3.4, 0, 1.15 + flH + 1.05, bodyD / 2 + 1.4, this.serviceRoofMat);
-
-    // Horizontal plaque: 「白龙桥社区党群服务中心」
-    const hPlaqueGeom = new THREE.PlaneGeometry(bodyW * 0.76, 1.72);
-    this.disposables.push(hPlaqueGeom);
-    const hPlaque = new THREE.Mesh(hPlaqueGeom, hSignMat);
-    hPlaque.position.set(0, 1.15 + flH + 1.95, bodyD / 2 + 2.86);
-    g.add(hPlaque);
-    // Backing board for horizontal plaque
-    addBox(bodyW * 0.78, 1.88, 0.28, 0, 1.15 + flH + 1.95, bodyD / 2 + 2.7, darkTrimMat);
-
-    // Vertical plaques mounted symmetrically on right & left front pillars
-    const vPlaqueGeom = new THREE.PlaneGeometry(0.86, 3.5);
-    const pSignMat = new THREE.MeshStandardMaterial({
-      map: this.textures.serviceCenterPracticeSign,
-      roughness: 0.5,
-      metalness: 0.05,
-    });
-    const bulletinMat = new THREE.MeshStandardMaterial({
-      map: this.textures.bulletinBoardTexture,
-      roughness: 0.45,
-      metalness: 0.08,
-    });
-    const planterGreenMat = new THREE.MeshStandardMaterial({
-      color: '#4f7a49',
+    const bushMat = new THREE.MeshStandardMaterial({
+      color: '#4b7849',
       roughness: 0.88,
       metalness: 0.02,
     });
-    this.disposables.push(vPlaqueGeom, pSignMat, bulletinMat, planterGreenMat);
+    const lanternGeom = new THREE.SphereGeometry(0.46, 10, 8);
+    lanternGeom.scale(0.86, 1.25, 0.86);
+    const cordGeom = new THREE.CylinderGeometry(0.05, 0.05, 0.65, 6);
+    const potGeom = new THREE.BoxGeometry(1.5, 0.78, 1.2);
+    const shrubGeom = new THREE.BoxGeometry(1.22, 0.7, 0.92);
+    this.disposables.push(woodMat, bushMat, lanternGeom, cordGeom, potGeom, shrubGeom);
 
-    const vPlaque = new THREE.Mesh(vPlaqueGeom, vSignMat);
-    vPlaque.position.set(bodyW * 0.34, 1.15 + 2.6, porticoZ + 0.5);
-    g.add(vPlaque);
+    for (const sx of [-bodyW * 0.36, bodyW * 0.36]) {
+      const cord = new THREE.Mesh(cordGeom, woodMat);
+      cord.position.set(cx + sx, PLINTH_HEIGHT + 3.35, frontZ + 1.45);
+      const lantern = new THREE.Mesh(lanternGeom, this.teahouseLanternMat);
+      lantern.position.set(cx + sx, PLINTH_HEIGHT + 2.75, frontZ + 1.45);
 
-    const pPlaque = new THREE.Mesh(vPlaqueGeom, pSignMat);
-    pPlaque.position.set(-bodyW * 0.34, 1.15 + 2.6, porticoZ + 0.5);
-    g.add(pPlaque);
+      const pot = new THREE.Mesh(potGeom, woodMat);
+      pot.position.set(cx + sx, 0.39, frontZ + 1.25);
+      const shrub = new THREE.Mesh(shrubGeom, bushMat);
+      shrub.position.set(cx + sx, 1.0, frontZ + 1.25);
 
-    // Accessible barrier-free ramp & flanking granite boxwood planters
-    addBox(3.4, 0.55, 4.4, -bodyW * 0.42, 0.28, bodyD / 2 + 3.2, graniteMat, false);
-    for (const px of [-bodyW * 0.44, bodyW * 0.44]) {
-      addBox(2.2, 0.72, 1.35, px, 1.15 + 0.36, porticoZ + 1.1, graniteMat, false);
-      addBox(1.85, 0.65, 1.0, px, 1.15 + 0.92, porticoZ + 1.1, planterGreenMat, false);
+      this.group.add(cord, lantern, pot, shrub);
     }
-
-    // Covered Community Governance Bulletin Showcase Board (白龙桥社区共治公示栏) on West forecourt
-    const bullX = -bodyW * 0.42;
-    const bullZ = bodyD / 2 + 5.6;
-    addBox(0.24, 3.6, 0.24, bullX - 2.3, 1.8, bullZ, darkTrimMat);
-    addBox(0.24, 3.6, 0.24, bullX + 2.3, 1.8, bullZ, darkTrimMat);
-    addBox(4.8, 2.3, 0.26, bullX, 2.35, bullZ, darkTrimMat);
-    addBox(5.4, 0.28, 1.1, bullX, 3.62, bullZ, this.serviceRoofMat);
-    const bullGeom = new THREE.PlaneGeometry(4.45, 2.05);
-    this.disposables.push(bullGeom);
-    const bullFace = new THREE.Mesh(bullGeom, bulletinMat);
-    bullFace.position.set(bullX, 2.35, bullZ + 0.15);
-    g.add(bullFace);
-
-    // Tall grand lobby glass entrance & upper civic windows
-    addBox(bodyW * 0.56, flH * 0.86, 0.24, 0, 1.15 + flH * 0.45, bodyD / 2 + 0.08, this.serviceGlassMat, false);
-    for (const fl of [1, 2]) {
-      const wy = 1.15 + flH * (fl + 0.54);
-      for (const frac of [-0.32, -0.11, 0.11, 0.32]) {
-        addBox(3.1, 2.85, 0.18, frac * bodyW, wy, bodyD / 2 + 0.1, this.serviceGlassMat, false);
-      }
-      for (const frac of [-0.28, 0, 0.28]) {
-        addBox(3.4, 2.7, 0.18, frac * bodyW, wy, -bodyD / 2 - 0.1, this.serviceGlassMat, false);
-      }
-    }
-
-    // Forecourt Flagpole + gently animated red flag on SE forecourt
-    const poleX = bodyW * 0.46;
-    const poleZ = bodyD / 2 + 4.4;
-    const poleGeom = new THREE.CylinderGeometry(0.11, 0.16, 13.5, 10);
-    const finialGeom = new THREE.SphereGeometry(0.24, 10, 10);
-    const flagGeom = new THREE.PlaneGeometry(3.2, 2.1, 8, 4);
-    this.disposables.push(poleGeom, finialGeom, flagGeom);
-
-    const poleBase = addBox(1.2, 0.6, 1.2, poleX, 0.3, poleZ, graniteMat);
-    poleBase.castShadow = false;
-    const pole = new THREE.Mesh(poleGeom, poleMat);
-    pole.position.set(poleX, 7.05, poleZ);
-    pole.castShadow = true;
-    g.add(pole);
-
-    const finial = new THREE.Mesh(finialGeom, poleMat);
-    finial.position.set(poleX, 13.9, poleZ);
-    g.add(finial);
-
-    const flag = new THREE.Mesh(flagGeom, flagMat);
-    flag.position.set(poleX + 1.65, 12.6, poleZ);
-    flag.castShadow = true;
-    this.serviceFlagMesh = flag;
-    g.add(flag);
   }
 
   private flagCoreInstanceColorsUpdate(): void {
@@ -1406,7 +1207,7 @@ export class BuildingsSystem {
     }
 
     if (state.theme === 'safety') {
-      if (h.isServiceCenter) return new THREE.Color('#1F5E52');
+      if (h.isTeaHouse) return new THREE.Color('#8C5A34');
       if (h.workshop) return new THREE.Color('#D07830');
       if (VERIFIED_STREET_SHOPS[h.id]) return new THREE.Color('#4A8996');
       return new THREE.Color('#C86D5C');
@@ -1531,26 +1332,6 @@ export class BuildingsSystem {
             : this.shopAwningOrigColors[meta.shopAwningIndex];
           this.shopAwningMesh.setColorAt(meta.shopAwningIndex, saCol);
         }
-      } else {
-        // 320号 Bespoke Civic Landmark
-        this.serviceUseWhiteTileTex = dimmedToWhiteModel;
-        this.serviceRoofMat.map = dimmedToWhiteModel
-          ? this.textures.whiteModelTileColor
-          : thematicActive && (isMatched || isSelected)
-            ? this.textures.tileNeutralColor
-            : this.textures.redTileColor;
-        this.serviceRoofMat.needsUpdate = true;
-
-        if (dimmedToWhiteModel) {
-          this.serviceTargetRoofColor.set('#ffffff');
-          this.serviceTargetWallColor.copy(WHITE_MODEL_WALL);
-        } else if (thematicActive && (isMatched || isSelected)) {
-          this.serviceTargetRoofColor.copy(targetRoof);
-          this.serviceTargetWallColor.copy(targetWall);
-        } else {
-          this.serviceTargetRoofColor.set('#ffffff');
-          this.serviceTargetWallColor.set('#f7f4ec');
-        }
       }
     }
 
@@ -1601,7 +1382,7 @@ export class BuildingsSystem {
         .filter((item) => item.meta.spatial.id !== state.selectedHouseId)
         .sort((a, b) => {
           const score = (h: HouseholdRecord) =>
-            (h.isServiceCenter ? 6 : 0) +
+            (h.isTeaHouse ? 6 : 0) +
             (h.workshop ? 5 : 0) +
             (h.tags.includes('pioneer') ? 4 : 0) +
             (h.tags.includes('child') ? 4 : 0) +
@@ -1660,7 +1441,7 @@ export class BuildingsSystem {
     for (const sm of this.customShopMats) {
       sm.emissiveIntensity = dusk * 1.12 * whiteAtten;
     }
-    this.serviceGlassMat.emissiveIntensity = 0.04 + dusk * 1.22;
+    this.teahouseLanternMat.emissiveIntensity = 0.14 + dusk * 1.45;
 
     // Unlit glass deepens gracefully at dusk
     const unlitCol = new THREE.Color('#ffffff').lerp(new THREE.Color('#5a6b80'), dusk * 0.65);
@@ -1718,10 +1499,6 @@ export class BuildingsSystem {
         }
       }
 
-      // Lerp 320 Service Center materials too
-      this.serviceRoofMat.color.lerp(this.serviceTargetRoofColor, alpha);
-      this.serviceWallMat.color.lerp(this.serviceTargetWallColor, alpha);
-
       this.flagCoreInstanceColorsUpdate();
       this.colorTransitionDirty = stillMoving;
     }
@@ -1747,18 +1524,6 @@ export class BuildingsSystem {
         this.themePinHeadMesh.setMatrixAt(i, dummy.matrix);
       }
       this.themePinHeadMesh.instanceMatrix.needsUpdate = true;
-    }
-
-    // 4. Gentle breeze ripple on 320 Service Center community flag
-    if (this.serviceFlagMesh) {
-      const pos = this.serviceFlagMesh.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i); // -1.6 (attached to pole) .. +1.6 (free tip)
-        const distFromPole = (x + 1.6) / 3.2;
-        const wave = Math.sin(elapsed * 3.2 - distFromPole * 4.5) * 0.22 * distFromPole;
-        pos.setZ(i, wave);
-      }
-      pos.needsUpdate = true;
     }
   }
 
@@ -1791,10 +1556,6 @@ export class BuildingsSystem {
 
   public getHoveredHouseId(): number | null {
     return this.hoveredHouseId;
-  }
-
-  public getServiceCenterUseWhiteTile(): boolean {
-    return this.serviceUseWhiteTileTex;
   }
 
   public getDuskFactor(): number {

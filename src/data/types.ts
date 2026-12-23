@@ -45,6 +45,7 @@ export interface SpatialBuilding {
   floors: number;
   redRoof: boolean;
   isServiceCenter: boolean;
+  isTeaHouse: boolean;
   facesYangzhong: -1 | 0 | 1; // 1: 中片东侧临扬中路, -1: 东片西侧临扬中路, 0: 内部
   alleyWidth: number;
   adjustedX: number;
@@ -70,7 +71,8 @@ export interface HouseholdRecord extends RawHouseholdRecord {
   pioneerPhone: string;
   zoneName: string;
   isServiceCenter: boolean;
-  /** 仅图2明确标注或320党群中心 */
+  isTeaHouse: boolean;
+  /** 仅图2明确标注作坊或421社区老茶馆等重点阵地 */
   isKeySafety: boolean;
 }
 
